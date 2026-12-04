@@ -45,13 +45,14 @@ test('applies cached populated snapshots while keeping offline status until serv
   assert.deepEqual(decision, { apply: true, status: 'offline' });
 });
 
-test('authorizes all configured owner admin emails case-insensitively and rejects anonymous/others', () => {
+test('authorizes only configured owner admin email case-insensitively and rejects removed/anonymous/others', () => {
+  assert.deepEqual([...DEFAULT_ADMIN_EMAILS], ['gauhar426622@gmail.com']);
   for (const email of DEFAULT_ADMIN_EMAILS) {
     assert.equal(isAuthorizedAdminEmail(email.toUpperCase()), true);
   }
-  assert.equal(isAuthorizedAdminEmail('axe426622@gmail.com'), true);
-  assert.equal(isAuthorizedAdminEmail('gauharaxe@outlook.com'), true);
   assert.equal(isAuthorizedAdminEmail('gauhar426622@gmail.com'), true);
+  assert.equal(isAuthorizedAdminEmail('axe426622@gmail.com'), false);
+  assert.equal(isAuthorizedAdminEmail('gauharaxe@outlook.com'), false);
   assert.equal(isAuthorizedAdminEmail('visitor@example.com'), false);
   assert.equal(isAuthorizedAdminEmail(null), false);
   assert.equal(isAuthorizedAdminEmail(''), false);

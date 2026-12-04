@@ -14,11 +14,7 @@ service cloud.firestore {
     function isAdmin() {
       return isAuthenticated() &&
         request.auth.token.email_verified == true &&
-        request.auth.token.email in [
-          'axe426622@gmail.com',
-          'gauharaxe@outlook.com',
-          'gauhar426622@gmail.com'
-        ];
+        request.auth.token.email == 'gauhar426622@gmail.com';
     }
 
     function isValidSiteSection(data, sectionId) {

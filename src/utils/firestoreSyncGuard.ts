@@ -1,6 +1,4 @@
 export const DEFAULT_ADMIN_EMAILS = [
-  'axe426622@gmail.com',
-  'gauharaxe@outlook.com',
   'gauhar426622@gmail.com'
 ] as const;
 
