@@ -276,6 +276,16 @@ export function createDuplicatedProject(source: Project, now: number = Date.now(
   };
 }
 
+export const HOMEPAGE_CASE_STUDIES_LIMIT = 3;
+
+export function getHomepageCaseStudies(
+  projects: Project[],
+  limit: number = HOMEPAGE_CASE_STUDIES_LIMIT
+): Project[] {
+  if (limit <= 0) return [];
+  return projects.slice(0, limit);
+}
+
 export function filterAdminProjects(
   projects: Project[],
   options: { query?: string; typeFilter?: 'all' | ProjectType; categoryFilter?: 'all' | Project['category'] }

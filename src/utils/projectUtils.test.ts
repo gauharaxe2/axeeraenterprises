@@ -6,7 +6,9 @@ import {
   createDuplicatedProject,
   filterAdminProjects,
   findProjectByRouteId,
+  getHomepageCaseStudies,
   getProjectSlug,
+  HOMEPAGE_CASE_STUDIES_LIMIT,
   reorderProjectList,
   resolveProjectDetails,
   resolveProjectStatus,
@@ -102,4 +104,19 @@ test('reorderProjectList, createDuplicatedProject, filterAdminProjects, and find
 
   const found = findProjectByRouteId(projectsData, 'SHOPAXE-SHOPIFY-STORE');
   assert.equal(found?.id, 'shopaxe-shopify-store');
+});
+
+test('getHomepageCaseStudies caps homepage showcase at 3 items while preserving order', () => {
+  assert.equal(HOMEPAGE_CASE_STUDIES_LIMIT, 3);
+  assert.ok(projectsData.length > 3, 'seed projects should exceed homepage cap');
+
+  const homeSlice = getHomepageCaseStudies(projectsData);
+  assert.equal(homeSlice.length, 3);
+  assert.deepEqual(
+    homeSlice.map((p) => p.id),
+    projectsData.slice(0, 3).map((p) => p.id)
+  );
+
+  assert.equal(getHomepageCaseStudies(projectsData.slice(0, 2)).length, 2);
+  assert.equal(getHomepageCaseStudies(projectsData, 0).length, 0);
 });

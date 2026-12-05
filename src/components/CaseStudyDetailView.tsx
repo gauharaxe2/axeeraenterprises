@@ -126,24 +126,6 @@ export const CaseStudyDetailView: React.FC<CaseStudyDetailViewProps> = ({
                     gap: '6px',
                     padding: '5px 12px',
                     borderRadius: '9999px',
-                    background: 'rgba(255,255,255,0.08)',
-                    border: '1px solid rgba(255,255,255,0.2)',
-                    color: '#e5e5e5',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em'
-                  }}
-                >
-                  {project.category}
-                </span>
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '5px 12px',
-                    borderRadius: '9999px',
                     background:
                       details.status === 'live'
                         ? 'rgba(16, 185, 129, 0.16)'

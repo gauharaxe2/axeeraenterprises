@@ -11,14 +11,13 @@ import {
   Sparkles,
   TrendingUp
 } from 'lucide-react';
-import { Project, ProjectType } from '../types';
+import { Project } from '../types';
 import {
   EditorialCta,
   EditorialEmpty,
   EditorialHero,
   EditorialImage,
   EditorialPage,
-  EditorialPills,
   EditorialSearch,
   EditorialSection,
   EditorialTopbar,
@@ -39,27 +38,12 @@ interface WebsitesPageProps {
   onContactClick: () => void;
 }
 
-const categories = [
-  { id: 'all', label: 'All Deployments' },
-  { id: 'ecommerce', label: 'E-Commerce Stores' },
-  { id: 'saas', label: 'SaaS & Enterprise Systems' },
-  { id: 'web', label: 'Web Platforms & Marketplaces' }
-];
-
-const typeOptions: Array<{ id: 'all' | ProjectType; label: string }> = [
-  { id: 'all', label: 'All Showcase' },
-  { id: 'case-study', label: 'Client Case Studies' },
-  { id: 'digital-product', label: 'Digital Products' }
-];
-
 export const WebsitesPage: React.FC<WebsitesPageProps> = ({
   projects,
   onBackToHome,
   onSelectProject,
   onContactClick
 }) => {
-  const [activeCategory, setActiveCategory] = useState('all');
-  const [activeType, setActiveType] = useState<'all' | ProjectType>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const typeCounts = useMemo(() => {
@@ -72,32 +56,20 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({
     };
   }, [projects]);
 
-  const counts = useMemo(() => {
-    const next: Record<string, number> = { all: projects.length };
-    categories.forEach((category) => {
-      if (category.id === 'all') return;
-      next[category.id] = projects.filter((project) => project.category === category.id).length;
-    });
-    return next;
-  }, [projects]);
-
   const filteredProjects = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
+    if (!query) return projects;
     return projects.filter((project) => {
-      const resolvedType = resolveProjectType(project);
-      const matchesType = activeType === 'all' || resolvedType === activeType;
-      const matchesCategory = activeCategory === 'all' || project.category === activeCategory;
-      const matchesSearch =
-        !query ||
+      return (
         project.title.toLowerCase().includes(query) ||
         project.subtitle.toLowerCase().includes(query) ||
         (project.clientName && project.clientName.toLowerCase().includes(query)) ||
         (project.industry && project.industry.toLowerCase().includes(query)) ||
         (project.description && project.description.toLowerCase().includes(query)) ||
-        (project.tags && project.tags.some((tag) => tag.toLowerCase().includes(query)));
-      return matchesType && matchesCategory && matchesSearch;
+        (project.tags && project.tags.some((tag) => tag.toLowerCase().includes(query)))
+      );
     });
-  }, [projects, activeCategory, activeType, searchQuery]);
+  }, [projects, searchQuery]);
 
   return (
     <EditorialPage page="websites">
@@ -145,7 +117,7 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({
         id="showcase-tracks"
         eyebrow="How We Build"
         title="Two Specialized Engagement Tracks"
-        description="Click any track below to filter the portfolio or inspect dedicated deep-dive breakdowns."
+        description="Explore our client engagements and proprietary software suites with dedicated deep-dive breakdowns below."
       >
         <div className="case-detail-split-grid">
           <article className="editorial-card accent">
@@ -157,17 +129,6 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({
               <p className="editorial-muted">
                 Bespoke commerce storefronts, Shopify Liquid implementations, and high-converting web systems engineered for measurable client revenue lift. Each case study explains the bottleneck, solution architecture, and deliverables.
               </p>
-              <button
-                type="button"
-                className="editorial-link"
-                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-                onClick={() => {
-                  setActiveType('case-study');
-                  document.getElementById('websites-grid')?.scrollIntoView({ behavior: 'smooth' });
-                }}
-              >
-                Filter Client Case Studies ({typeCounts['case-study']}) <ArrowRight size={15} aria-hidden="true" />
-              </button>
             </div>
           </article>
 
@@ -180,17 +141,6 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({
               <p className="editorial-muted">
                 Scalable SaaS dashboards, vertical CRM operating systems, and multi-vendor software marketplaces incubated by Axe's Era Enterprises—ready for white-label licensing or custom enterprise onboarding.
               </p>
-              <button
-                type="button"
-                className="editorial-link"
-                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-                onClick={() => {
-                  setActiveType('digital-product');
-                  document.getElementById('websites-grid')?.scrollIntoView({ behavior: 'smooth' });
-                }}
-              >
-                Filter Digital Products ({typeCounts['digital-product']}) <ArrowRight size={15} aria-hidden="true" />
-              </button>
             </div>
           </article>
         </div>
@@ -198,20 +148,6 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({
 
       <div className="editorial-toolbar">
         <div className="editorial-wrap editorial-toolbar-stack">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', justifyContent: 'space-between', width: '100%' }}>
-            <EditorialPills
-              label="Showcase track"
-              value={activeType}
-              onChange={(val) => setActiveType(val as 'all' | ProjectType)}
-              options={typeOptions.map((opt) => ({ ...opt, count: typeCounts[opt.id] || 0 }))}
-            />
-            <EditorialPills
-              label="Project categories"
-              value={activeCategory}
-              onChange={setActiveCategory}
-              options={categories.map((category) => ({ ...category, count: counts[category.id] || 0 }))}
-            />
-          </div>
           <EditorialSearch
             id="websites-search"
             label="Search websites"
@@ -235,18 +171,14 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({
         {filteredProjects.length === 0 ? (
           <EditorialEmpty
             title="No case studies or digital products found"
-            description='Try adjusting your search criteria or reset filters to browse all deployments.'
+            description="Try adjusting your search criteria to browse all deployments."
             action={
               <button
                 type="button"
                 className="btn btn-outline"
-                onClick={() => {
-                  setActiveCategory('all');
-                  setActiveType('all');
-                  setSearchQuery('');
-                }}
+                onClick={() => setSearchQuery('')}
               >
-                Reset Filters
+                Clear Search
               </button>
             }
           />
@@ -265,10 +197,6 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({
                   </div>
                   <div className="editorial-card-body">
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center', fontSize: '0.76rem', fontWeight: 700 }}>
-                      <span style={{ color: 'var(--gold-ink)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        {project.category}
-                      </span>
-                      <span aria-hidden="true" style={{ color: 'var(--text-muted)' }}>•</span>
                       <span style={{ color: 'var(--text-light)' }}>{getProjectStatusLabel(details.status)}</span>
                       {project.featured && (
                         <>

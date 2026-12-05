@@ -230,7 +230,6 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [projectSearch, setProjectSearch] = useState('');
-  const [projectTypeFilter, setProjectTypeFilter] = useState<'all' | ProjectType>('all');
   const [newProjectFeature, setNewProjectFeature] = useState('');
   const [newProjectDeliverable, setNewProjectDeliverable] = useState('');
   const [newProjectArchHighlight, setNewProjectArchHighlight] = useState('');
@@ -1209,13 +1208,10 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
         {activeTab === 'projects' && (() => {
           const projectStorageBytes = estimateJsonSectionBytes(data.projects);
           const storagePct = Math.min(100, Math.round((projectStorageBytes / CLOUD_STORAGE_MAX_BYTES) * 100));
-          const caseStudyTotal = data.projects.filter((p) => resolveProjectType(p) === 'case-study').length;
-          const productTotal = data.projects.filter((p) => resolveProjectType(p) === 'digital-product').length;
           const filteredProjectsList = filterAdminProjects(data.projects, {
-            query: projectSearch,
-            typeFilter: projectTypeFilter
+            query: projectSearch
           });
-          const canReorder = Boolean(onReorderProjects) && !projectSearch.trim() && projectTypeFilter === 'all';
+          const canReorder = Boolean(onReorderProjects) && !projectSearch.trim();
 
           const resetProjectScratchInputs = () => {
             setNewProjectFeature('');
@@ -1454,20 +1450,6 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
                       >
                         <option value="case-study">Client Case Study</option>
                         <option value="digital-product">Digital Product / SaaS</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-light)', marginBottom: '4px' }}>
-                        Category
-                      </label>
-                      <select
-                        value={editingProject.category}
-                        onChange={(e) => setEditingProject({ ...editingProject, category: e.target.value as Project['category'] })}
-                        style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff' }}
-                      >
-                        <option value="ecommerce">E-Commerce</option>
-                        <option value="saas">SaaS & Analytics</option>
-                        <option value="web">Marketplace / Web Apps</option>
                       </select>
                     </div>
                     <div>
@@ -2088,34 +2070,6 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
                     style={{ width: '100%', padding: '8px 12px 8px 34px', borderRadius: '8px', background: '#141414', border: '1px solid #262626', color: '#fff', fontSize: '0.84rem' }}
                   />
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {[
-                    { id: 'all' as const, label: `All (${data.projects.length})` },
-                    { id: 'case-study' as const, label: `Case Studies (${caseStudyTotal})` },
-                    { id: 'digital-product' as const, label: `Digital Products (${productTotal})` }
-                  ].map((pill) => {
-                    const selected = projectTypeFilter === pill.id;
-                    return (
-                      <button
-                        key={pill.id}
-                        type="button"
-                        onClick={() => setProjectTypeFilter(pill.id)}
-                        style={{
-                          padding: '5px 11px',
-                          borderRadius: '9999px',
-                          border: selected ? '1px solid var(--primary-color)' : '1px solid #2e2e2e',
-                          background: selected ? 'rgba(212, 175, 55, 0.16)' : '#141414',
-                          color: selected ? 'var(--primary-color)' : '#d4d4d4',
-                          fontSize: '0.76rem',
-                          fontWeight: 600,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {pill.label}
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
               {/* Websites / Case Studies / Products List */}
@@ -2205,7 +2159,7 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
                             </span>
                           </div>
                           <p style={{ margin: '3px 0 0', fontSize: '0.78rem', color: 'var(--text-light)' }}>
-                            {proj.subtitle} • {proj.category}
+                            {proj.subtitle}
                             {proj.galleryImages && proj.galleryImages.length > 0 ? ` • ${proj.galleryImages.length} extra screenshot(s)` : ''}
                           </p>
                         </div>

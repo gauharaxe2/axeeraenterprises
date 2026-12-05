@@ -3,7 +3,13 @@ import { ArrowRight, ExternalLink } from 'lucide-react';
 import { Project } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { sanitizeDisplayImageUrl } from '../utils/imageUpload';
-import { buildCaseStudyHash, getProjectTypeLabel, resolveProjectType } from '../utils/projectUtils';
+import {
+  buildCaseStudyHash,
+  getHomepageCaseStudies,
+  getProjectTypeLabel,
+  HOMEPAGE_CASE_STUDIES_LIMIT,
+  resolveProjectType
+} from '../utils/projectUtils';
 
 const CaseStudyThumbnail: React.FC<{ imageUrl?: string; title: string }> = ({ imageUrl, title }) => {
   const safeSrc = sanitizeDisplayImageUrl(imageUrl);
@@ -22,22 +28,19 @@ const CaseStudyThumbnail: React.FC<{ imageUrl?: string; title: string }> = ({ im
 
 interface CaseStudiesProps {
   projects: Project[];
+  maxItems?: number;
   onSelectProject?: (project: Project) => void;
   onOpenWebsitesPage?: () => void;
 }
 
 export const CaseStudies: React.FC<CaseStudiesProps> = ({
   projects,
+  maxItems = HOMEPAGE_CASE_STUDIES_LIMIT,
   onSelectProject,
   onOpenWebsitesPage
 }) => {
   const { strings } = useLanguage();
-  const [activeFilter, setActiveFilter] = useState<'all' | 'ecommerce' | 'saas' | 'web'>('all');
-
-  const filteredProjects = projects.filter((item) => {
-    if (activeFilter === 'all') return true;
-    return item.category === activeFilter;
-  });
+  const visibleProjects = getHomepageCaseStudies(projects, maxItems);
 
   return (
     <section id="websites" className="portfolio">
@@ -47,35 +50,8 @@ export const CaseStudies: React.FC<CaseStudiesProps> = ({
           <p>{strings.caseStudies.sectionSubtitle}</p>
         </div>
 
-        <div className="portfolio-filter">
-          <button
-            className={`filter-btn ${activeFilter === 'all' ? 'active' : ''}`}
-            onClick={() => setActiveFilter('all')}
-          >
-            {strings.caseStudies.filterAll} ({projects.length})
-          </button>
-          <button
-            className={`filter-btn ${activeFilter === 'ecommerce' ? 'active' : ''}`}
-            onClick={() => setActiveFilter('ecommerce')}
-          >
-            {strings.caseStudies.filterEcommerce}
-          </button>
-          <button
-            className={`filter-btn ${activeFilter === 'saas' ? 'active' : ''}`}
-            onClick={() => setActiveFilter('saas')}
-          >
-            {strings.caseStudies.filterSaas}
-          </button>
-          <button
-            className={`filter-btn ${activeFilter === 'web' ? 'active' : ''}`}
-            onClick={() => setActiveFilter('web')}
-          >
-            {strings.caseStudies.filterMarketplaces}
-          </button>
-        </div>
-
         <div className="portfolio-grid">
-          {filteredProjects.map((project) => {
+          {visibleProjects.map((project) => {
             const pType = resolveProjectType(project);
             const hasLiveLink = /^https?:\/\/.+/i.test((project.link || '').trim());
             return (
