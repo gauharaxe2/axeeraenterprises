@@ -1776,10 +1776,44 @@ section {
   100% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; }
 }
 
+.call-button {
+  position: fixed;
+  bottom: 104px;
+  right: 30px;
+  width: 60px;
+  height: 60px;
+  background: #0f0f0f;
+  border: 2px solid var(--primary-color);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary-color);
+  text-decoration: none;
+  box-shadow: var(--shadow-lg);
+  transition: all 0.3s ease;
+  z-index: 1000;
+  cursor: pointer;
+  outline: none;
+}
+
+.call-button:hover {
+  background: var(--primary-color);
+  color: #0a0a0a;
+  transform: translateY(-3px) scale(1.05);
+  box-shadow: var(--shadow-xl);
+}
+
+.call-button:focus-visible,
+.whatsapp-button:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 3px;
+}
+
+.call-tooltip,
 .whatsapp-tooltip {
   position: fixed;
-  bottom: 100px;
-  right: 30px;
+  right: 102px;
   background: var(--obsidian);
   color: #ffffff;
   border: 1px solid var(--primary-color);
@@ -1791,6 +1825,14 @@ section {
   box-shadow: var(--shadow-md);
   z-index: 1001;
   animation: fadeIn 0.3s ease;
+}
+
+.call-tooltip {
+  bottom: 116px;
+}
+
+.whatsapp-tooltip {
+  bottom: 42px;
 }
 
 /* Notification Toast */
@@ -1922,6 +1964,13 @@ section {
     grid-template-columns: 1fr;
   }
 
+  .call-button {
+    bottom: 82px;
+    right: 20px;
+    width: 50px;
+    height: 50px;
+  }
+
   .whatsapp-button {
     bottom: 20px;
     right: 20px;
@@ -1929,9 +1978,14 @@ section {
     height: 50px;
   }
 
+  .call-tooltip {
+    bottom: 90px;
+    right: 80px;
+  }
+
   .whatsapp-tooltip {
-    bottom: 80px;
-    right: 20px;
+    bottom: 28px;
+    right: 80px;
   }
 }
 

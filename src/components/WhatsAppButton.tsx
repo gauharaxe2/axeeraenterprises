@@ -1,18 +1,38 @@
 import React, { useState } from 'react';
+import { Phone } from 'lucide-react';
 import { WhatsAppIcon } from './WhatsAppIcon';
 
 interface WhatsAppButtonProps {
   whatsappNumber?: string;
+  callNumber?: string;
 }
 
 export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
-  whatsappNumber = '923157338694'
+  whatsappNumber = '923157338694',
+  callNumber = '03157338694'
 }) => {
   const [showTooltip, setShowTooltip] = useState(false);
+  const [showCallTooltip, setShowCallTooltip] = useState(false);
   const cleanNumber = whatsappNumber.replace(/[^0-9]/g, '');
+  const cleanCallNumber = callNumber.replace(/[^0-9+]/g, '') || '03157338694';
 
   return (
     <>
+      <a
+        href={`tel:${cleanCallNumber}`}
+        className="call-button"
+        aria-label={`Call us at ${cleanCallNumber}`}
+        title={`Call ${cleanCallNumber}`}
+        onMouseEnter={() => setShowCallTooltip(true)}
+        onMouseLeave={() => setShowCallTooltip(false)}
+      >
+        <Phone size={26} strokeWidth={2.2} aria-hidden="true" />
+      </a>
+      {showCallTooltip && (
+        <div className="call-tooltip">
+          Call {cleanCallNumber}
+        </div>
+      )}
       <a
         href={`https://wa.me/${cleanNumber}`}
         target="_blank"
