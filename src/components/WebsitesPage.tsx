@@ -28,7 +28,7 @@ import {
   getProjectStatusLabel,
   getProjectTypeLabel,
   resolveProjectDetails,
-  resolveProjectType
+  splitProjectsByOwnership
 } from '../utils/projectUtils';
 
 interface WebsitesPageProps {
@@ -46,15 +46,10 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
 
-  const typeCounts = useMemo(() => {
-    const caseStudyCount = projects.filter((p) => resolveProjectType(p) === 'case-study').length;
-    const productCount = projects.filter((p) => resolveProjectType(p) === 'digital-product').length;
-    return {
-      all: projects.length,
-      'case-study': caseStudyCount,
-      'digital-product': productCount
-    };
-  }, [projects]);
+  const { clientWebsites: allClientWebsites, ourWebsites: allOurWebsites } = useMemo(
+    () => splitProjectsByOwnership(projects),
+    [projects]
+  );
 
   const filteredProjects = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -70,6 +65,87 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({
       );
     });
   }, [projects, searchQuery]);
+
+  const { clientWebsites, ourWebsites } = useMemo(
+    () => splitProjectsByOwnership(filteredProjects),
+    [filteredProjects]
+  );
+
+  const isSearching = searchQuery.trim().length > 0;
+
+  const renderProjectCard = (project: Project) => {
+    const details = resolveProjectDetails(project);
+    const detailHref = buildCaseStudyHash(project);
+    const hasLiveUrl = /^https?:\/\/.+/i.test((project.link || '').trim());
+    return (
+      <article key={project.id} className="editorial-card">
+        <div className="editorial-media">
+          <EditorialImage src={project.imageUrl} alt={project.title} />
+          <span className="editorial-badge">{getProjectTypeLabel(details.projectType)}</span>
+          <span className="editorial-badge right">{project.metric}</span>
+        </div>
+        <div className="editorial-card-body">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center', fontSize: '0.76rem', fontWeight: 700 }}>
+            <span style={{ color: 'var(--text-light)' }}>{getProjectStatusLabel(details.status)}</span>
+            {project.featured && (
+              <>
+                <span aria-hidden="true" style={{ color: 'var(--text-muted)' }}>•</span>
+                <span style={{ color: 'var(--gold-ink)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <Award size={12} aria-hidden="true" /> Featured
+                </span>
+              </>
+            )}
+          </div>
+          <h3>
+            <a
+              href={detailHref}
+              onClick={(event) => openInApp(event, () => onSelectProject(project))}
+            >
+              {project.title}
+            </a>
+          </h3>
+          <p className="editorial-muted" style={{ fontWeight: 600, color: 'var(--text-strong)' }}>
+            {project.subtitle}
+          </p>
+          <p className="editorial-muted" style={{ fontSize: '0.84rem' }}>
+            <Layers size={13} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: '5px', color: 'var(--gold-ink)' }} />
+            {details.industry}
+          </p>
+          {project.description ? <p className="editorial-muted">{project.description}</p> : null}
+          {details.tags.length > 0 ? (
+            <div className="editorial-tags">
+              {details.tags.map((tag) => (
+                <span key={tag} className="editorial-tag">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', alignItems: 'center', marginTop: 'auto', paddingTop: '0.35rem' }}>
+            <a
+              className="editorial-link"
+              href={detailHref}
+              onClick={(event) => openInApp(event, () => onSelectProject(project))}
+            >
+              {details.projectType === 'digital-product' ? 'Explore Product' : 'Read Case Study'}{' '}
+              <ArrowRight size={15} aria-hidden="true" />
+            </a>
+            {hasLiveUrl && (
+              <a
+                className="editorial-link"
+                href={project.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'var(--text-light)' }}
+              >
+                Live Site <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  };
 
   return (
     <EditorialPage page="websites">
@@ -90,19 +166,19 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({
       >
         <div className="editorial-metrics">
           <div className="editorial-metric">
-            <strong>{typeCounts.all}</strong>
+            <strong>{projects.length}</strong>
             <span>Live Showcase Builds</span>
             <small>Production websites & software suites</small>
           </div>
           <div className="editorial-metric">
-            <strong>{typeCounts['case-study']}</strong>
-            <span>Client Case Studies</span>
-            <small>Custom architecture & CRO builds</small>
+            <strong>{allOurWebsites.length}</strong>
+            <span>Our Websites</span>
+            <small>In-house SaaS, CRM & marketplaces</small>
           </div>
           <div className="editorial-metric">
-            <strong>{typeCounts['digital-product']}</strong>
-            <span>Digital Products</span>
-            <small>SaaS, CRM & marketplace platforms</small>
+            <strong>{allClientWebsites.length}</strong>
+            <span>Client Websites</span>
+            <small>Custom architecture & CRO builds</small>
           </div>
           <div className="editorial-metric">
             <strong>95+</strong>
@@ -112,35 +188,55 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({
         </div>
       </EditorialHero>
 
-      {/* Introducing Case Studies vs Digital Products */}
+      {/* Introducing Our Websites vs Client Websites */}
       <EditorialSection
         id="showcase-tracks"
         eyebrow="How We Build"
-        title="Two Specialized Engagement Tracks"
-        description="Explore our client engagements and proprietary software suites with dedicated deep-dive breakdowns below."
+        title="Our Own Platforms & Client Websites"
+        description="Browse our in-house proprietary websites and dedicated client deliveries in their own sections below."
       >
         <div className="case-detail-split-grid">
           <article className="editorial-card accent">
             <div className="editorial-card-body">
               <span className="editorial-icon">
-                <Briefcase size={22} aria-hidden="true" />
+                <Sparkles size={22} aria-hidden="true" />
               </span>
-              <h3>Client Case Studies</h3>
+              <h3>Our Websites</h3>
               <p className="editorial-muted">
-                Bespoke commerce storefronts, Shopify Liquid implementations, and high-converting web systems engineered for measurable client revenue lift. Each case study explains the bottleneck, solution architecture, and deliverables.
+                Scalable SaaS dashboards, vertical CRM operating systems, and multi-vendor software marketplaces built and operated by Axe's Era Enterprises—ready for white-label licensing or custom enterprise onboarding.
               </p>
+              <a
+                href="#our-websites"
+                className="editorial-link"
+                onClick={(event) => {
+                  event.preventDefault();
+                  document.getElementById('our-websites')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+              >
+                View Our Websites ({allOurWebsites.length}) <ArrowRight size={15} aria-hidden="true" />
+              </a>
             </div>
           </article>
 
           <article className="editorial-card accent">
             <div className="editorial-card-body">
               <span className="editorial-icon">
-                <Sparkles size={22} aria-hidden="true" />
+                <Briefcase size={22} aria-hidden="true" />
               </span>
-              <h3>Proprietary Digital Products</h3>
+              <h3>Client Websites</h3>
               <p className="editorial-muted">
-                Scalable SaaS dashboards, vertical CRM operating systems, and multi-vendor software marketplaces incubated by Axe's Era Enterprises—ready for white-label licensing or custom enterprise onboarding.
+                Bespoke commerce storefronts, Shopify Liquid implementations, and high-converting web systems engineered for measurable client revenue lift. Each case study explains the bottleneck, solution architecture, and deliverables.
               </p>
+              <a
+                href="#client-websites"
+                className="editorial-link"
+                onClick={(event) => {
+                  event.preventDefault();
+                  document.getElementById('client-websites')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+              >
+                View Client Websites ({allClientWebsites.length}) <ArrowRight size={15} aria-hidden="true" />
+              </a>
             </div>
           </article>
         </div>
@@ -158,20 +254,11 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({
         </div>
       </div>
 
-      <EditorialSection id="websites-grid">
-        <p className="editorial-countline" aria-live="polite">
-          <span>
-            Showing <strong>{filteredProjects.length}</strong> {filteredProjects.length === 1 ? 'deployment' : 'deployments'}
-          </span>
-          <span className="editorial-chip">
-            <Globe2 size={14} aria-hidden="true" /> Click any title for full Case Study & Product Specs
-          </span>
-        </p>
-
-        {filteredProjects.length === 0 ? (
+      {filteredProjects.length === 0 ? (
+        <EditorialSection id="websites-grid">
           <EditorialEmpty
-            title="No case studies or digital products found"
-            description="Try adjusting your search criteria to browse all deployments."
+            title="No websites found"
+            description="Try adjusting your search criteria to browse all client websites and our own platforms."
             action={
               <button
                 type="button"
@@ -182,84 +269,66 @@ export const WebsitesPage: React.FC<WebsitesPageProps> = ({
               </button>
             }
           />
-        ) : (
-          <div className="editorial-grid" style={{ ['--card-min' as string]: '300px' }}>
-            {filteredProjects.map((project) => {
-              const details = resolveProjectDetails(project);
-              const detailHref = buildCaseStudyHash(project);
-              const hasLiveUrl = /^https?:\/\/.+/i.test((project.link || '').trim());
-              return (
-                <article key={project.id} className="editorial-card">
-                  <div className="editorial-media">
-                    <EditorialImage src={project.imageUrl} alt={project.title} />
-                    <span className="editorial-badge">{getProjectTypeLabel(details.projectType)}</span>
-                    <span className="editorial-badge right">{project.metric}</span>
-                  </div>
-                  <div className="editorial-card-body">
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center', fontSize: '0.76rem', fontWeight: 700 }}>
-                      <span style={{ color: 'var(--text-light)' }}>{getProjectStatusLabel(details.status)}</span>
-                      {project.featured && (
-                        <>
-                          <span aria-hidden="true" style={{ color: 'var(--text-muted)' }}>•</span>
-                          <span style={{ color: 'var(--gold-ink)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                            <Award size={12} aria-hidden="true" /> Featured
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    <h3>
-                      <a
-                        href={detailHref}
-                        onClick={(event) => openInApp(event, () => onSelectProject(project))}
-                      >
-                        {project.title}
-                      </a>
-                    </h3>
-                    <p className="editorial-muted" style={{ fontWeight: 600, color: 'var(--text-strong)' }}>
-                      {project.subtitle}
-                    </p>
-                    <p className="editorial-muted" style={{ fontSize: '0.84rem' }}>
-                      <Layers size={13} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: '5px', color: 'var(--gold-ink)' }} />
-                      {details.industry}
-                    </p>
-                    {project.description ? <p className="editorial-muted">{project.description}</p> : null}
-                    {details.tags.length > 0 ? (
-                      <div className="editorial-tags">
-                        {details.tags.map((tag) => (
-                          <span key={tag} className="editorial-tag">
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', alignItems: 'center', marginTop: 'auto', paddingTop: '0.35rem' }}>
-                      <a
-                        className="editorial-link"
-                        href={detailHref}
-                        onClick={(event) => openInApp(event, () => onSelectProject(project))}
-                      >
-                        {details.projectType === 'digital-product' ? 'Explore Product' : 'Read Case Study'}{' '}
-                        <ArrowRight size={15} aria-hidden="true" />
-                      </a>
-                      {hasLiveUrl && (
-                        <a
-                          className="editorial-link"
-                          href={project.link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{ color: 'var(--text-light)' }}
-                        >
-                          Live Site <ExternalLink size={14} aria-hidden="true" />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </EditorialSection>
+        </EditorialSection>
+      ) : (
+        <div id="websites-grid">
+          {(!isSearching || ourWebsites.length > 0) && (
+            <EditorialSection
+              id="our-websites"
+              eyebrow="Axe's Era Flagship Platforms"
+              title="Our Websites"
+              description="In-house websites, SaaS dashboards, CRMs, and proprietary digital products built and operated by Axe's Era Enterprises."
+            >
+              <p className="editorial-countline" aria-live="polite">
+                <span>
+                  Showing <strong>{ourWebsites.length}</strong> of our {ourWebsites.length === 1 ? 'website' : 'websites'}
+                </span>
+                <span className="editorial-chip">
+                  <Sparkles size={14} aria-hidden="true" /> Click any title for Product Specs
+                </span>
+              </p>
+              {ourWebsites.length === 0 ? (
+                <EditorialEmpty
+                  title="No in-house websites published yet"
+                  description="Our proprietary platforms and digital products will appear here as soon as they are added."
+                />
+              ) : (
+                <div className="editorial-grid" style={{ ['--card-min' as string]: '300px' }}>
+                  {ourWebsites.map(renderProjectCard)}
+                </div>
+              )}
+            </EditorialSection>
+          )}
+
+          {(!isSearching || clientWebsites.length > 0) && (
+            <EditorialSection
+              id="client-websites"
+              eyebrow="Client Engagements"
+              title="Client Websites"
+              description="Custom storefronts, corporate websites, and conversion-focused web platforms engineered for our clients."
+            >
+              <p className="editorial-countline" aria-live="polite">
+                <span>
+                  Showing <strong>{clientWebsites.length}</strong> client {clientWebsites.length === 1 ? 'website' : 'websites'}
+                </span>
+                <span className="editorial-chip">
+                  <Globe2 size={14} aria-hidden="true" /> Click any title for full Case Study
+                </span>
+              </p>
+              {clientWebsites.length === 0 ? (
+                <EditorialEmpty
+                  title="No client websites published yet"
+                  description="New client case studies will appear here as soon as they are added."
+                />
+              ) : (
+                <div className="editorial-grid" style={{ ['--card-min' as string]: '300px' }}>
+                  {clientWebsites.map(renderProjectCard)}
+                </div>
+              )}
+            </EditorialSection>
+          )}
+        </div>
+      )}
 
       <EditorialSection
         id="website-standards"

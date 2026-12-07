@@ -286,6 +286,24 @@ export function getHomepageCaseStudies(
   return projects.slice(0, limit);
 }
 
+export function splitProjectsByOwnership(projects: Project[]): {
+  clientWebsites: Project[];
+  ourWebsites: Project[];
+} {
+  const clientWebsites: Project[] = [];
+  const ourWebsites: Project[] = [];
+
+  for (const project of projects) {
+    if (resolveProjectType(project) === 'digital-product') {
+      ourWebsites.push(project);
+    } else {
+      clientWebsites.push(project);
+    }
+  }
+
+  return { clientWebsites, ourWebsites };
+}
+
 export function filterAdminProjects(
   projects: Project[],
   options: { query?: string; typeFilter?: 'all' | ProjectType; categoryFilter?: 'all' | Project['category'] }

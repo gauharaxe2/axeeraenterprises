@@ -1441,15 +1441,15 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginBottom: '0.9rem' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-light)', marginBottom: '4px' }}>
-                        Showcase Track
+                        Website Section
                       </label>
                       <select
                         value={editingProject.projectType || resolveProjectType(editingProject)}
                         onChange={(e) => setEditingProject({ ...editingProject, projectType: e.target.value as ProjectType })}
                         style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff' }}
                       >
-                        <option value="case-study">Client Case Study</option>
-                        <option value="digital-product">Digital Product / SaaS</option>
+                        <option value="case-study">Client Website (Case Study)</option>
+                        <option value="digital-product">Our Website (Digital Product / SaaS)</option>
                       </select>
                     </div>
                     <div>

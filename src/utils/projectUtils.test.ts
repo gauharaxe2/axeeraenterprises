@@ -13,9 +13,11 @@ import {
   resolveProjectDetails,
   resolveProjectStatus,
   resolveProjectType,
-  slugifyProjectTitle
+  slugifyProjectTitle,
+  splitProjectsByOwnership
 } from './projectUtils';
 import { projectsData } from '../data/projects';
+import type { Project } from '../types';
 
 test('slugifyProjectTitle and buildCaseStudyHash generate clean route URLs', () => {
   assert.equal(slugifyProjectTitle('EstateCRM Platform 2.0!'), 'estatecrm-platform-2-0');
@@ -119,4 +121,37 @@ test('getHomepageCaseStudies caps homepage showcase at 3 items while preserving 
 
   assert.equal(getHomepageCaseStudies(projectsData.slice(0, 2)).length, 2);
   assert.equal(getHomepageCaseStudies(projectsData, 0).length, 0);
+});
+
+test('splitProjectsByOwnership separates client websites and our websites cleanly in order', () => {
+  const { clientWebsites, ourWebsites } = splitProjectsByOwnership(projectsData);
+  assert.equal(clientWebsites.length + ourWebsites.length, projectsData.length);
+  assert.ok(clientWebsites.length > 0, 'should include client websites');
+  assert.ok(ourWebsites.length > 0, 'should include our websites');
+  assert.ok(clientWebsites.every((p) => resolveProjectType(p) === 'case-study'));
+  assert.ok(ourWebsites.every((p) => resolveProjectType(p) === 'digital-product'));
+
+  const legacyMixed: Project[] = [
+    {
+      id: 'client-legacy',
+      title: 'Client Store',
+      subtitle: 'Storefront',
+      category: 'ecommerce',
+      metric: '+50%',
+      link: 'https://example.com',
+      imageUrl: ''
+    },
+    {
+      id: 'own-legacy',
+      title: 'Own SaaS',
+      subtitle: 'Analytics',
+      category: 'saas',
+      metric: '1k users',
+      link: 'https://example.com',
+      imageUrl: ''
+    }
+  ];
+  const splitLegacy = splitProjectsByOwnership(legacyMixed);
+  assert.deepEqual(splitLegacy.clientWebsites.map((p) => p.id), ['client-legacy']);
+  assert.deepEqual(splitLegacy.ourWebsites.map((p) => p.id), ['own-legacy']);
 });
