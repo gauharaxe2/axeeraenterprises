@@ -32,6 +32,7 @@ import { CaseStudyDetailView } from './components/CaseStudyDetailView';
 import { NotFound } from './components/NotFound';
 import { PageView, BlogPost, ServiceItem, PolicyType, Project } from './types';
 import { useAdminData } from './hooks/useAdminData';
+import { useScrollReveal } from './hooks/useScrollReveal';
 import { AppRoute, isAdminLocation, resolveRoute, withBasePath } from './routing';
 import { AdminGate, clearAdminSession } from './components/AdminGate';
 import { isAdminSessionActive } from './utils/adminAuth';
@@ -503,6 +504,11 @@ const AppContent: React.FC = () => {
       }
     });
   };
+
+  useScrollReveal(
+    `${currentPage}:${selectedProject?.id || ''}:${selectedService?.id || ''}:${selectedBlog?.id || ''}:${preloaderPhase === 'off' ? 'ready' : 'loading'}`,
+    adminGate === 'off'
+  );
 
   const handleNavigateSection = (sectionId: string) => {
     const url = !sectionId || sectionId === 'home' ? '/' : `/#${sectionId}`;
