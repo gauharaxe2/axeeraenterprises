@@ -30,7 +30,10 @@ import {
   Copy,
   Search,
   Sparkles,
-  Eye
+  Eye,
+  Clock,
+  CheckCircle2,
+  Ban
 } from 'lucide-react';
 import {
   AdminTab,
@@ -43,6 +46,8 @@ import {
   BlogSection,
   TeamMemberData,
   Testimonial,
+  ReviewSubmissionRecord,
+  ReviewSubmissionStatus,
   PartnershipItem,
   PartnerLogo,
   FaqItem,
@@ -125,6 +130,16 @@ import {
 import { ClientAvatar } from '../ClientAvatar';
 import { ImageUploadField } from './ImageUploadField';
 import { QueriesPanel } from './QueriesPanel';
+import {
+  REVIEW_CATEGORY_LABELS,
+  buildPublishedTestimonialFromReview,
+  filterReviewSubmissions
+} from '../../utils/reviewUtils';
+import {
+  deleteReviewSubmissionFromFirestore,
+  subscribeToReviewSubmissions,
+  updateReviewSubmissionStatusInFirestore
+} from '../../utils/firebase';
 
 interface SideAdminPanelProps {
   isOpen: boolean;
@@ -157,7 +172,7 @@ interface SideAdminPanelProps {
   onAddTeamMember: (member: TeamMemberData) => void;
   onUpdateTeamMember: (member: TeamMemberData) => void;
   onDeleteTeamMember: (id: string) => void;
-  onAddTestimonial: (item: Testimonial) => void;
+  onAddTestimonial: (item: Testimonial) => Promise<boolean> | void;
   onUpdateTestimonial: (item: Testimonial) => void;
   onDeleteTestimonial: (id: string) => void;
   onUpdatePartnership: (item: PartnershipItem) => void;
@@ -263,6 +278,30 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
 
   const [editingTestimonial, setEditingTestimonial] = useState<Testimonial | null>(null);
   const [isCreatingTestimonial, setIsCreatingTestimonial] = useState(false);
+
+  const [reviewSubmissions, setReviewSubmissions] = useState<ReviewSubmissionRecord[]>([]);
+  const [reviewModerationLoading, setReviewModerationLoading] = useState(true);
+  const [reviewModerationError, setReviewModerationError] = useState('');
+  const [reviewStatusFilter, setReviewStatusFilter] = useState<'all' | ReviewSubmissionStatus>('pending');
+  const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setReviewModerationLoading(true);
+    setReviewModerationError('');
+    const unsubscribe = subscribeToReviewSubmissions(
+      (rows) => {
+        setReviewSubmissions(rows);
+        setReviewModerationLoading(false);
+        setReviewModerationError('');
+      },
+      (message) => {
+        setReviewModerationLoading(false);
+        setReviewModerationError(message);
+      }
+    );
+    return () => unsubscribe();
+  }, [isOpen]);
 
   const [editingFaq, setEditingFaq] = useState<FaqItem | null>(null);
   const [isCreatingFaq, setIsCreatingFaq] = useState(false);
@@ -400,13 +439,43 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
 
   // Safe in-app Delete Confirmation state (works in iFrames without window.confirm)
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<{
-    type: 'service' | 'project' | 'blog' | 'team' | 'testimonial' | 'partnership' | 'partner-logo' | 'faq' | 'reset-defaults';
+    type: 'service' | 'project' | 'blog' | 'team' | 'testimonial' | 'review-submission' | 'partnership' | 'partner-logo' | 'faq' | 'reset-defaults';
     id: string;
     title: string;
   } | null>(null);
 
+  const handleApproveReviewSubmission = async (submission: ReviewSubmissionRecord) => {
+    setReviewBusyId(submission.id);
+    try {
+      const published = buildPublishedTestimonialFromReview(submission);
+      const synced = await onAddTestimonial(published);
+      if (synced === false) {
+        onShowToast('Could not publish review to cloud testimonials. Please verify connection.', 'error');
+        return;
+      }
+      await updateReviewSubmissionStatusInFirestore(submission.id, 'approved', published.id);
+      onShowToast(`Approved and published review from ${submission.name}!`, 'success');
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Failed to approve review.', 'error');
+    } finally {
+      setReviewBusyId(null);
+    }
+  };
+
+  const handleRejectReviewSubmission = async (submission: ReviewSubmissionRecord) => {
+    setReviewBusyId(submission.id);
+    try {
+      await updateReviewSubmissionStatusInFirestore(submission.id, 'rejected');
+      onShowToast(`Rejected review from ${submission.name}.`, 'info');
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Failed to reject review.', 'error');
+    } finally {
+      setReviewBusyId(null);
+    }
+  };
+
   const handleExecuteDelete = (target: {
-    type: 'service' | 'project' | 'blog' | 'team' | 'testimonial' | 'partnership' | 'partner-logo' | 'faq' | 'reset-defaults';
+    type: 'service' | 'project' | 'blog' | 'team' | 'testimonial' | 'review-submission' | 'partnership' | 'partner-logo' | 'faq' | 'reset-defaults';
     id: string;
     title: string;
   }) => {
@@ -434,6 +503,16 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
       case 'testimonial':
         onDeleteTestimonial(target.id);
         onShowToast(`Deleted review from: ${target.title}`, 'info');
+        break;
+      case 'review-submission':
+        void (async () => {
+          try {
+            await deleteReviewSubmissionFromFirestore(target.id);
+            onShowToast(`Deleted review submission from: ${target.title}`, 'info');
+          } catch (err) {
+            onShowToast(err instanceof Error ? err.message : 'Failed to delete submission.', 'error');
+          }
+        })();
         break;
       case 'partnership':
         onDeletePartnership(target.id);
@@ -658,7 +737,16 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
           { id: 'projects', label: `Websites (${data.projects.length})`, icon: <FolderGit2 size={15} /> },
           { id: 'blogs', label: `Blogs (${data.blogs.length})`, icon: <BookOpen size={15} /> },
           { id: 'team', label: `Team (${data.team.length})`, icon: <Users size={15} /> },
-          { id: 'testimonials', label: `Reviews (${data.testimonials.length})`, icon: <Star size={15} /> },
+          {
+            id: 'testimonials',
+            label: (() => {
+              const pendingCount = reviewSubmissions.filter((r) => r.status === 'pending').length;
+              return pendingCount > 0
+                ? `Reviews (${data.testimonials.length}) · ${pendingCount} Pending`
+                : `Reviews (${data.testimonials.length})`;
+            })(),
+            icon: <Star size={15} />
+          },
           { id: 'partnerships', label: 'Partnership Pillars', icon: <Handshake size={15} /> },
           { id: 'partner-logos', label: `Partner Logos (${data.partnerLogos.length})`, icon: <ImageIcon size={15} /> },
           { id: 'faqs', label: `FAQs (${data.faqs.length})`, icon: <HelpCircle size={15} /> },
@@ -4263,10 +4351,10 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <div>
                 <h3 style={{ margin: 0, color: 'var(--primary-color)', fontSize: '1.15rem' }}>
-                  Client Testimonials
+                  Client Testimonials & Review Approvals
                 </h3>
                 <p style={{ margin: 0, color: 'var(--text-light)', fontSize: '0.8rem' }}>
-                  Manage verified reviews and star ratings
+                  Approve incoming visitor reviews and manage published testimonials
                 </p>
               </div>
               {!isCreatingTestimonial && !editingTestimonial && (
@@ -4290,6 +4378,237 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
                 </button>
               )}
             </div>
+
+            {/* Incoming Visitor Review Submissions Queue */}
+            {(() => {
+              const pendingCount = reviewSubmissions.filter((r) => r.status === 'pending').length;
+              const approvedCount = reviewSubmissions.filter((r) => r.status === 'approved').length;
+              const rejectedCount = reviewSubmissions.filter((r) => r.status === 'rejected').length;
+              const filteredQueue = filterReviewSubmissions(reviewSubmissions, reviewStatusFilter);
+
+              return (
+                <div
+                  style={{
+                    background: '#121212',
+                    border: pendingCount > 0 ? '1px solid rgba(212, 175, 55, 0.45)' : '1px solid rgba(255, 255, 255, 0.1)',
+                    borderRadius: '10px',
+                    padding: '1rem',
+                    marginBottom: '1.5rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '0.75rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Clock size={16} color="var(--primary-color)" />
+                      <h4 style={{ margin: 0, color: '#fff', fontSize: '0.98rem' }}>
+                        Submitted Reviews Queue
+                      </h4>
+                      {pendingCount > 0 && (
+                        <span
+                          style={{
+                            background: 'var(--primary-color)',
+                            color: '#0a0a0a',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: '999px'
+                          }}
+                        >
+                          {pendingCount} awaiting approval
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+                    {([
+                      { id: 'pending', label: `Pending (${pendingCount})` },
+                      { id: 'approved', label: `Approved (${approvedCount})` },
+                      { id: 'rejected', label: `Rejected (${rejectedCount})` },
+                      { id: 'all', label: `All (${reviewSubmissions.length})` }
+                    ] as const).map((pill) => (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        onClick={() => setReviewStatusFilter(pill.id)}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: '6px',
+                          border: reviewStatusFilter === pill.id ? '1px solid var(--primary-color)' : '1px solid #2e2e2e',
+                          background: reviewStatusFilter === pill.id ? 'rgba(212, 175, 55, 0.16)' : '#1a1a1a',
+                          color: reviewStatusFilter === pill.id ? 'var(--primary-color)' : '#d4d4d4',
+                          fontSize: '0.76rem',
+                          fontWeight: 600,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {pill.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {reviewModerationError && (
+                    <p role="alert" style={{ color: '#f87171', fontSize: '0.82rem', margin: '0 0 0.75rem' }}>
+                      {reviewModerationError}
+                    </p>
+                  )}
+
+                  {reviewModerationLoading ? (
+                    <p style={{ color: '#a3a3a3', fontSize: '0.82rem', margin: 0 }}>
+                      Loading visitor review submissions…
+                    </p>
+                  ) : filteredQueue.length === 0 ? (
+                    <p style={{ color: '#a3a3a3', fontSize: '0.82rem', margin: 0 }}>
+                      {reviewStatusFilter === 'pending'
+                        ? 'No pending reviews waiting for approval right now.'
+                        : `No ${reviewStatusFilter === 'all' ? '' : `${reviewStatusFilter} `}submitted reviews found.`}
+                    </p>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      {filteredQueue.map((sub) => {
+                        const isBusy = reviewBusyId === sub.id;
+                        const statusColor =
+                          sub.status === 'approved'
+                            ? '#34d399'
+                            : sub.status === 'rejected'
+                              ? '#f87171'
+                              : '#fbbf24';
+                        const statusBg =
+                          sub.status === 'approved'
+                            ? 'rgba(16, 185, 129, 0.14)'
+                            : sub.status === 'rejected'
+                              ? 'rgba(239, 68, 68, 0.14)'
+                              : 'rgba(245, 158, 11, 0.15)';
+
+                        return (
+                          <div
+                            key={sub.id}
+                            style={{
+                              background: '#181818',
+                              border: '1px solid rgba(255, 255, 255, 0.08)',
+                              borderLeft: `3px solid ${statusColor}`,
+                              borderRadius: '8px',
+                              padding: '0.9rem'
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
+                              <div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                  <span style={{ color: 'var(--primary-color)', fontWeight: 700, fontSize: '0.85rem' }}>
+                                    {'★'.repeat(sub.rating)}
+                                  </span>
+                                  <strong style={{ color: '#fff', fontSize: '0.92rem' }}>{sub.name}</strong>
+                                  <span style={{ color: '#a3a3a3', fontSize: '0.78rem' }}>({sub.role})</span>
+                                  <span
+                                    style={{
+                                      fontSize: '0.7rem',
+                                      fontWeight: 700,
+                                      textTransform: 'uppercase',
+                                      padding: '2px 7px',
+                                      borderRadius: '999px',
+                                      color: statusColor,
+                                      background: statusBg
+                                    }}
+                                  >
+                                    {sub.status}
+                                  </span>
+                                </div>
+                                <div style={{ color: '#a3a3a3', fontSize: '0.74rem', marginTop: '4px' }}>
+                                  Service / Engagement: {sub.service || REVIEW_CATEGORY_LABELS[sub.category]}
+                                  {sub.email ? ` · Private email: ${sub.email}` : ''}
+                                </div>
+                              </div>
+                            </div>
+
+                            <p style={{ margin: '0.6rem 0 0.8rem', fontSize: '0.84rem', color: '#e5e5e5', fontStyle: 'italic', lineHeight: 1.5 }}>
+                              "{sub.quote}"
+                            </p>
+
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                              {sub.status !== 'approved' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleApproveReviewSubmission(sub)}
+                                  style={{
+                                    background: 'rgba(16, 185, 129, 0.18)',
+                                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                                    color: '#34d399',
+                                    padding: '5px 12px',
+                                    borderRadius: '6px',
+                                    cursor: isBusy ? 'wait' : 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 600
+                                  }}
+                                >
+                                  <CheckCircle2 size={14} /> {isBusy ? 'Publishing...' : 'Approve & Publish'}
+                                </button>
+                              )}
+
+                              {sub.status === 'pending' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleRejectReviewSubmission(sub)}
+                                  style={{
+                                    background: 'rgba(245, 158, 11, 0.15)',
+                                    border: '1px solid rgba(245, 158, 11, 0.35)',
+                                    color: '#fbbf24',
+                                    padding: '5px 12px',
+                                    borderRadius: '6px',
+                                    cursor: isBusy ? 'wait' : 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 600
+                                  }}
+                                >
+                                  <Ban size={14} /> Reject
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  setDeleteConfirmTarget({
+                                    type: 'review-submission',
+                                    id: sub.id,
+                                    title: sub.name
+                                  })
+                                }
+                                style={{
+                                  background: 'rgba(239, 68, 68, 0.15)',
+                                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                                  color: '#f87171',
+                                  padding: '5px 12px',
+                                  borderRadius: '6px',
+                                  cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  fontSize: '0.78rem',
+                                  fontWeight: 600
+                                }}
+                              >
+                                <Trash2 size={14} /> Delete
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            <h4 style={{ color: '#e5e5e5', fontSize: '0.92rem', marginBottom: '0.75rem' }}>
+              Published Front-Site Testimonials ({data.testimonials.length})
+            </h4>
 
             {/* Testimonial Form */}
             {(isCreatingTestimonial || editingTestimonial) && (

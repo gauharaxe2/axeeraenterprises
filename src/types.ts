@@ -86,6 +86,9 @@ export interface BlogPost {
   tags?: string[];
 }
 
+export type ReviewCategory = 'ecommerce' | 'saas' | 'marketing';
+export type ReviewSubmissionStatus = 'pending' | 'approved' | 'rejected';
+
 export interface Testimonial {
   id: string;
   name: string;
@@ -94,6 +97,33 @@ export interface Testimonial {
   imageUrl?: string;
   quote: string;
   rating: number;
+  category?: ReviewCategory;
+  service?: string;
+}
+
+export interface ReviewSubmissionInput {
+  name: string;
+  role: string;
+  quote: string;
+  rating: number;
+  category?: ReviewCategory;
+  service?: string;
+  email?: string;
+}
+
+export interface ReviewSubmissionRecord {
+  id: string;
+  name: string;
+  role: string;
+  quote: string;
+  rating: number;
+  category: ReviewCategory;
+  service?: string;
+  email?: string;
+  status: ReviewSubmissionStatus;
+  publishedTestimonialId?: string;
+  createdAt: string;
+  reviewedAt?: string;
 }
 
 export type FaqCategoryId =

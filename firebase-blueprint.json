@@ -112,6 +112,66 @@
         }
       },
       "required": ["email"]
+    },
+    "ReviewSubmission": {
+      "title": "ReviewSubmission",
+      "description": "Visitor-submitted client reviews awaiting admin moderation before publishing",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Display name of the client reviewer"
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Reviewer job title or company name"
+        },
+        "quote": {
+          "type": "string",
+          "maxLength": 1500,
+          "description": "Client review quote"
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Star rating from 1 to 5"
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Project category (ecommerce, saas, marketing)"
+        },
+        "service": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Agency service or engagement type selected by the client"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "Optional private contact email for verification (never published)"
+        },
+        "status": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Moderation status (pending, approved, rejected)"
+        },
+        "publishedTestimonialId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "ID of the published testimonial entry once approved"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Submission timestamp"
+        },
+        "reviewedAt": {
+          "type": "string",
+          "description": "Moderation timestamp"
+        }
+      },
+      "required": ["name", "role", "quote", "rating", "status"]
     }
   },
   "firestore": {
@@ -126,6 +186,10 @@
     "/newsletter_subscribers/{subscriberId}": {
       "schema": "#/entities/NewsletterSubscriber",
       "description": "Newsletter email subscriptions collected from visitors"
+    },
+    "/review_submissions/{reviewId}": {
+      "schema": "#/entities/ReviewSubmission",
+      "description": "Visitor review submissions queued for admin approval"
     },
     "/test/{docId}": {
       "schema": "#/entities/TestDocument",

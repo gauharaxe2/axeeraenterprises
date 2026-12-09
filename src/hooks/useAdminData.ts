@@ -389,11 +389,18 @@ export const useAdminData = (onSyncError?: (message: string) => void) => {
   };
 
   // Testimonials
-  const addTestimonial = (testimonial: Testimonial) => {
-    const currentTestimonials = dataRef.current.testimonials;
-    const nextTestimonials = [...currentTestimonials.filter((t) => t.id !== testimonial.id), testimonial];
+  const addTestimonial = async (testimonial: Testimonial): Promise<boolean> => {
+    const previousTestimonials = dataRef.current.testimonials;
+    const nextTestimonials = [testimonial, ...previousTestimonials.filter((t) => t.id !== testimonial.id)];
+    dataRef.current = { ...dataRef.current, testimonials: nextTestimonials };
     setData((prev) => ({ ...prev, testimonials: nextTestimonials }));
-    syncSection('testimonials', nextTestimonials);
+    const ok = await syncSection('testimonials', nextTestimonials);
+    if (!ok) {
+      dataRef.current = { ...dataRef.current, testimonials: previousTestimonials };
+      setData((prev) => ({ ...prev, testimonials: previousTestimonials }));
+      return false;
+    }
+    return true;
   };
 
   const updateTestimonial = (testimonial: Testimonial) => {
@@ -401,6 +408,7 @@ export const useAdminData = (onSyncError?: (message: string) => void) => {
     const nextTestimonials = currentTestimonials.map((t) =>
       t.id === testimonial.id ? testimonial : t
     );
+    dataRef.current = { ...dataRef.current, testimonials: nextTestimonials };
     setData((prev) => ({ ...prev, testimonials: nextTestimonials }));
     syncSection('testimonials', nextTestimonials);
   };
@@ -408,6 +416,7 @@ export const useAdminData = (onSyncError?: (message: string) => void) => {
   const deleteTestimonial = (id: string) => {
     const currentTestimonials = dataRef.current.testimonials;
     const nextTestimonials = currentTestimonials.filter((t) => t.id !== id);
+    dataRef.current = { ...dataRef.current, testimonials: nextTestimonials };
     setData((prev) => ({ ...prev, testimonials: nextTestimonials }));
     syncSection('testimonials', nextTestimonials);
   };

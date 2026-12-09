@@ -23,6 +23,17 @@ import {
   findStaleShardDocIds,
   groupDocsForBatches
 } from './firestoreSharding';
+import type {
+  ReviewSubmissionInput,
+  ReviewSubmissionRecord,
+  ReviewSubmissionStatus
+} from '../types';
+import {
+  normalizeReviewCategory,
+  normalizeReviewRating,
+  sortReviewSubmissions,
+  validateReviewSubmission
+} from './reviewUtils';
 
 // Initialize Firebase App
 export const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
@@ -397,5 +408,131 @@ export async function subscribeToNewsletter(
       success: false,
       error: error instanceof Error ? error.message : 'Subscription failed. Please try again later.'
     };
+  }
+}
+
+export interface ReviewSubmissionCreateResult {
+  success: boolean;
+  id?: string;
+  error?: string;
+}
+
+function normalizeReviewStatus(value: unknown): ReviewSubmissionStatus {
+  if (value === 'approved' || value === 'rejected') return value;
+  return 'pending';
+}
+
+function mapReviewSubmissionDoc(entry: {
+  id: string;
+  data: () => Record<string, unknown>;
+}): ReviewSubmissionRecord {
+  const data = entry.data();
+  const email = asText(data.email);
+  const service = asText(data.service);
+  const publishedTestimonialId = asText(data.publishedTestimonialId);
+  return {
+    id: entry.id,
+    name: asText(data.name),
+    role: asText(data.role),
+    quote: asText(data.quote),
+    rating: normalizeReviewRating(data.rating),
+    category: normalizeReviewCategory(data.category),
+    ...(service ? { service } : {}),
+    ...(email ? { email } : {}),
+    status: normalizeReviewStatus(data.status),
+    ...(publishedTestimonialId ? { publishedTestimonialId } : {}),
+    createdAt: createdAtIso(data.createdAt),
+    ...(data.reviewedAt ? { reviewedAt: createdAtIso(data.reviewedAt) } : {})
+  };
+}
+
+/**
+ * Submit a public client review to /review_submissions as strictly 'pending' for admin moderation.
+ */
+export async function saveReviewSubmissionToFirestore(
+  input: ReviewSubmissionInput
+): Promise<ReviewSubmissionCreateResult> {
+  const validation = validateReviewSubmission(input);
+  if (!validation.ok) {
+    return { success: false, error: validation.error };
+  }
+
+  const collectionPath = 'review_submissions';
+  try {
+    const docRef = await addDoc(collection(db, collectionPath), {
+      name: validation.value.name,
+      role: validation.value.role,
+      quote: validation.value.quote,
+      rating: validation.value.rating,
+      category: validation.value.category,
+      ...(validation.value.service ? { service: validation.value.service } : {}),
+      ...(validation.value.email ? { email: validation.value.email } : {}),
+      status: 'pending',
+      createdAt: serverTimestamp()
+    });
+    return { success: true, id: docRef.id };
+  } catch (error) {
+    console.error('Failed to save review submission to Firestore:', error);
+    try {
+      handleFirestoreError(error, OperationType.CREATE, collectionPath);
+    } catch {
+      // Retain graceful return for caller UI
+    }
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unable to submit review right now. Please try again.'
+    };
+  }
+}
+
+/** Live queue of visitor review submissions for the admin moderation panel. */
+export function subscribeToReviewSubmissions(
+  onChange: (rows: ReviewSubmissionRecord[]) => void,
+  onError?: (message: string) => void
+): Unsubscribe {
+  return onSnapshot(
+    collection(db, 'review_submissions'),
+    (snap) => {
+      const rows: ReviewSubmissionRecord[] = [];
+      snap.forEach((entry) => {
+        rows.push(
+          mapReviewSubmissionDoc({
+            id: entry.id,
+            data: () => entry.data() as Record<string, unknown>
+          })
+        );
+      });
+      onChange(sortReviewSubmissions(rows));
+    },
+    (error) => {
+      console.warn('Firestore review submissions listener warning:', error);
+      onError?.(error.message || 'Could not load submitted reviews.');
+    }
+  );
+}
+
+export async function updateReviewSubmissionStatusInFirestore(
+  id: string,
+  status: ReviewSubmissionStatus,
+  publishedTestimonialId?: string
+): Promise<void> {
+  const path = `review_submissions/${id}`;
+  try {
+    await updateDoc(doc(db, 'review_submissions', id), {
+      status,
+      ...(publishedTestimonialId ? { publishedTestimonialId } : {}),
+      reviewedAt: serverTimestamp()
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteReviewSubmissionFromFirestore(id: string): Promise<void> {
+  const path = `review_submissions/${id}`;
+  try {
+    await deleteDoc(doc(db, 'review_submissions', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

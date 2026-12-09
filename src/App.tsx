@@ -8,6 +8,7 @@ import { CaseStudies } from './components/CaseStudies';
 import { HomeBlogsPreview } from './components/HomeBlogsPreview';
 import { TeamSection } from './components/TeamSection';
 import { TestimonialsSection } from './components/TestimonialsSection';
+import { AddReviewSection } from './components/AddReviewSection';
 import { PartnershipSection } from './components/PartnershipSection';
 import { ContactSection } from './components/ContactSection';
 import { FaqSection } from './components/FaqSection';
@@ -645,6 +646,11 @@ const AppContent: React.FC = () => {
             testimonials={data.testimonials}
             onOpenTestimonialsPage={() => handleSetCurrentPage('testimonials')}
           />
+          <AddReviewSection
+            variant="home"
+            servicesList={activeServices}
+            onShowNotification={showNotification}
+          />
           <PartnershipSection
             partnerships={data.partnerships}
             partnerLogos={data.partnerLogos}
@@ -716,8 +722,10 @@ const AppContent: React.FC = () => {
       {currentPage === 'testimonials' && (
         <TestimonialsPage
           testimonials={data.testimonials}
+          servicesList={activeServices}
           onBackToHome={handleBackToHome}
           onContactClick={() => handleSetCurrentPage('contact')}
+          onShowNotification={showNotification}
         />
       )}
 

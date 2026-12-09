@@ -17,7 +17,7 @@ export const REVEAL_RULES: readonly RevealRule[] = [
   { containerSelector: '.section-header, .editorial-section-head', mode: 'header' },
   {
     containerSelector:
-      '.about-content, .contact-content, .contact-layout, .location-layout, .case-detail-split-grid, .editorial-split',
+      '.about-content, .contact-content, .contact-layout, .location-layout, .case-detail-split-grid, .editorial-split, .add-review-layout',
     mode: 'split'
   },
   {

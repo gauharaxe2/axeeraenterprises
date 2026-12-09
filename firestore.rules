@@ -63,6 +63,29 @@ service cloud.firestore {
         (!('createdAt' in data) || data.createdAt == request.time);
     }
 
+    function isValidReviewCreate(data) {
+      return data.keys().hasAll(['name', 'role', 'quote', 'rating', 'status']) &&
+        data.keys().hasOnly(['name', 'role', 'quote', 'rating', 'category', 'service', 'email', 'status', 'createdAt']) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+        data.role is string && data.role.size() > 0 && data.role.size() <= 120 &&
+        data.quote is string && data.quote.size() >= 10 && data.quote.size() <= 1500 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.status == 'pending' &&
+        (!('category' in data) || (data.category is string && data.category in ['ecommerce', 'saas', 'marketing'])) &&
+        (!('service' in data) || (data['service'] is string && data['service'].size() <= 100)) &&
+        (!('email' in data) || (data.email is string && data.email.size() > 3 && data.email.size() <= 150 && data.email.matches('^[^@]+@[^@]+\\.[^@]+$'))) &&
+        (!('createdAt' in data) || data.createdAt == request.time);
+    }
+
+    function isValidReviewUpdate(data) {
+      return data.keys().hasAll(['name', 'role', 'quote', 'rating', 'status']) &&
+        data.keys().hasOnly(['name', 'role', 'quote', 'rating', 'category', 'service', 'email', 'status', 'publishedTestimonialId', 'createdAt', 'reviewedAt']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'publishedTestimonialId', 'reviewedAt']) &&
+        data.status is string && data.status in ['pending', 'approved', 'rejected'] &&
+        (!('publishedTestimonialId' in data) || (data.publishedTestimonialId is string && data.publishedTestimonialId.size() <= 128)) &&
+        (!('reviewedAt' in data) || data.reviewedAt == request.time);
+    }
+
     // Health check collection for connection testing (public read only, admin write)
     match /test/{docId} {
       allow get: if isValidId(docId);
@@ -91,6 +114,14 @@ service cloud.firestore {
       allow create: if isValidId(subscriberId) && isValidSubscriberCreate(request.resource.data);
       allow get, list: if isAdmin();
       allow update, delete: if isAdmin() && isValidId(subscriberId);
+    }
+
+    // Visitor review submissions: public create (pending only), strictly admin-only read/moderate/delete
+    match /review_submissions/{reviewId} {
+      allow create: if isValidId(reviewId) && isValidReviewCreate(request.resource.data);
+      allow get, list: if isAdmin();
+      allow update: if isAdmin() && isValidId(reviewId) && isValidReviewUpdate(request.resource.data);
+      allow delete: if isAdmin() && isValidId(reviewId);
     }
 
     // Default deny catch-all

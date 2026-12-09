@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Award, CheckCircle2, Quote, ShieldCheck, Star, TrendingUp } from 'lucide-react';
-import { Testimonial } from '../types';
+import { ServiceItem, Testimonial } from '../types';
 import { ClientAvatar } from './ClientAvatar';
+import { AddReviewSection } from './AddReviewSection';
 import {
   EditorialCta,
   EditorialHero,
@@ -14,8 +15,10 @@ import {
 
 interface TestimonialsPageProps {
   testimonials: Testimonial[];
+  servicesList?: ServiceItem[];
   onBackToHome: () => void;
   onContactClick: () => void;
+  onShowNotification?: (message: string, type: 'success' | 'error' | 'info') => void;
 }
 
 type ReviewFilter = 'all' | 'ecommerce' | 'saas' | 'marketing';
@@ -29,29 +32,37 @@ const filterCategories: { id: ReviewFilter; label: string }[] = [
 
 export const TestimonialsPage: React.FC<TestimonialsPageProps> = ({
   testimonials,
+  servicesList,
   onBackToHome,
-  onContactClick
+  onContactClick,
+  onShowNotification
 }) => {
   const [activeFilter, setActiveFilter] = useState<ReviewFilter>('all');
 
   const enrichedTestimonials = useMemo(() => {
     return testimonials.map((testimonial) => {
-      let category: Exclude<ReviewFilter, 'all'> = 'ecommerce';
+      let category: Exclude<ReviewFilter, 'all'> = testimonial.category || 'ecommerce';
       let outcome = '+150% Inbound Sales';
 
-      if (
-        testimonial.role.toLowerCase().includes('saas') ||
-        testimonial.quote.toLowerCase().includes('saas') ||
-        testimonial.role.toLowerCase().includes('founder')
-      ) {
-        category = 'saas';
+      if (testimonial.category === 'saas') {
         outcome = '-40% Churn & 3x Speed';
-      } else if (
-        testimonial.role.toLowerCase().includes('marketing') ||
-        testimonial.quote.toLowerCase().includes('marketing')
-      ) {
-        category = 'marketing';
+      } else if (testimonial.category === 'marketing') {
         outcome = '+240% Inbound Traffic';
+      } else if (!testimonial.category) {
+        if (
+          testimonial.role.toLowerCase().includes('saas') ||
+          testimonial.quote.toLowerCase().includes('saas') ||
+          testimonial.role.toLowerCase().includes('founder')
+        ) {
+          category = 'saas';
+          outcome = '-40% Churn & 3x Speed';
+        } else if (
+          testimonial.role.toLowerCase().includes('marketing') ||
+          testimonial.quote.toLowerCase().includes('marketing')
+        ) {
+          category = 'marketing';
+          outcome = '+240% Inbound Traffic';
+        }
       }
 
       return {
@@ -148,7 +159,7 @@ export const TestimonialsPage: React.FC<TestimonialsPageProps> = ({
                   </p>
                   <Quote size={22} aria-hidden="true" color="rgba(212, 175, 55, 0.7)" />
                 </div>
-                <p className="editorial-chip">{testimonial.outcome}</p>
+                <p className="editorial-chip">{testimonial.service || testimonial.outcome}</p>
                 <blockquote className="editorial-quote">“{testimonial.quote}”</blockquote>
                 <div className="editorial-author">
                   <ClientAvatar
@@ -169,6 +180,12 @@ export const TestimonialsPage: React.FC<TestimonialsPageProps> = ({
           ))}
         </div>
       </EditorialSection>
+
+      <AddReviewSection
+        variant="editorial"
+        servicesList={servicesList}
+        onShowNotification={onShowNotification}
+      />
 
       <EditorialSection id="review-integrity">
         <article className="editorial-panel padded">
