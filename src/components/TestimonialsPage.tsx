@@ -126,6 +126,12 @@ export const TestimonialsPage: React.FC<TestimonialsPageProps> = ({
         </div>
       </EditorialHero>
 
+      <AddReviewSection
+        variant="editorial"
+        servicesList={servicesList}
+        onShowNotification={onShowNotification}
+      />
+
       <div className="editorial-toolbar">
         <div className="editorial-wrap">
           <EditorialPills
@@ -180,12 +186,6 @@ export const TestimonialsPage: React.FC<TestimonialsPageProps> = ({
           ))}
         </div>
       </EditorialSection>
-
-      <AddReviewSection
-        variant="editorial"
-        servicesList={servicesList}
-        onShowNotification={onShowNotification}
-      />
 
       <EditorialSection id="review-integrity">
         <article className="editorial-panel padded">

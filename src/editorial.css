@@ -510,6 +510,10 @@
   padding: 1.15rem 0;
 }
 
+.editorial-section + .editorial-toolbar {
+  border-top: 1px solid var(--border-color);
+}
+
 .editorial-toolbar-stack {
   display: flex;
   flex-direction: column;

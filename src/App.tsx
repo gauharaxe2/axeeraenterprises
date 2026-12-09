@@ -642,14 +642,14 @@ const AppContent: React.FC = () => {
               }
             }}
           />
-          <TestimonialsSection
-            testimonials={data.testimonials}
-            onOpenTestimonialsPage={() => handleSetCurrentPage('testimonials')}
-          />
           <AddReviewSection
             variant="home"
             servicesList={activeServices}
             onShowNotification={showNotification}
+          />
+          <TestimonialsSection
+            testimonials={data.testimonials}
+            onOpenTestimonialsPage={() => handleSetCurrentPage('testimonials')}
           />
           <PartnershipSection
             partnerships={data.partnerships}
