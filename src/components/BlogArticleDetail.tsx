@@ -117,7 +117,7 @@ export const BlogArticleDetail: React.FC<BlogArticleDetailProps> = ({
   const isWhatIsWebDev = blog.slug === 'what-is-web-development';
 
   return (
-    <div style={{ paddingTop: '70px', minHeight: '100vh', background: 'var(--bg-light)', color: 'var(--text-dark)' }}>
+    <div style={{ paddingTop: 'var(--site-header-height, 74px)', minHeight: '100vh', background: 'var(--bg-light)', color: 'var(--text-dark)' }}>
       {/* Fixed Top Reading Progress Bar */}
       <div
         className="reading-progress-track"

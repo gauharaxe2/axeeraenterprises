@@ -77,7 +77,7 @@ export const PoliciesView: React.FC<PoliciesViewProps> = ({
         background: 'var(--bg-light)',
         minHeight: '100vh',
         color: 'var(--text-dark)',
-        paddingTop: '90px',
+        paddingTop: 'calc(var(--site-header-height, 74px) + 18px)',
         paddingBottom: '80px'
       }}
     >

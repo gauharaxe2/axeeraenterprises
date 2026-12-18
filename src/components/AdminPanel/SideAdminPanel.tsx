@@ -33,7 +33,8 @@ import {
   Eye,
   Clock,
   CheckCircle2,
-  Ban
+  Ban,
+  Megaphone
 } from 'lucide-react';
 import {
   AdminTab,
@@ -53,6 +54,16 @@ import {
   FaqItem,
   BLOG_CATEGORIES
 } from '../../types';
+import {
+  DEFAULT_ANNOUNCEMENT_LINK_TEXT,
+  DEFAULT_ANNOUNCEMENT_LINK_URL,
+  DEFAULT_ANNOUNCEMENT_SPEED,
+  DEFAULT_ANNOUNCEMENT_TEXT,
+  normalizeAnnouncementSpeed,
+  parseAnnouncementItems,
+  sanitizeAnnouncementLink
+} from '../../utils/announcementUtils';
+import { AnnouncementBar } from '../AnnouncementBar';
 import {
   normalizeBlogSections,
   collectArticleImages,
@@ -733,6 +744,7 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
             icon: <Mail size={15} />
           },
           { id: 'general', label: 'General & Hero', icon: <LayoutTemplate size={15} /> },
+          { id: 'announcement', label: 'Announcement Bar', icon: <Megaphone size={15} /> },
           { id: 'services', label: `Services (${data.services.length})`, icon: <Briefcase size={15} /> },
           { id: 'projects', label: `Websites (${data.projects.length})`, icon: <FolderGit2 size={15} /> },
           { id: 'blogs', label: `Blogs (${data.blogs.length})`, icon: <BookOpen size={15} /> },
@@ -1013,6 +1025,335 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
             </button>
           </form>
         )}
+
+        {/* TAB 1B: ANNOUNCEMENT BAR */}
+        {activeTab === 'announcement' && (() => {
+          const previewEnabled = generalForm.announcementEnabled !== false;
+          const previewItems = parseAnnouncementItems(generalForm.announcementText);
+          const activeSpeed = normalizeAnnouncementSpeed(generalForm.announcementSpeed);
+          const rawLinkUrl = generalForm.announcementLinkUrl || '';
+          const linkUrlIsInvalid =
+            rawLinkUrl.trim().length > 0 && sanitizeAnnouncementLink(rawLinkUrl) === null;
+
+          const handleSaveAnnouncement = (e: React.FormEvent) => {
+            e.preventDefault();
+            if (linkUrlIsInvalid) {
+              onShowToast('Please enter a valid path (e.g. /contact) or https:// URL for the action link.', 'error');
+              return;
+            }
+            const nextInfo: AgencyGeneralInfo = {
+              ...data.generalInfo,
+              ...generalForm,
+              announcementEnabled: generalForm.announcementEnabled !== false,
+              announcementText: generalForm.announcementText ?? '',
+              announcementSpeed: normalizeAnnouncementSpeed(generalForm.announcementSpeed),
+              announcementLinkText: (generalForm.announcementLinkText || '').trim(),
+              announcementLinkUrl: (generalForm.announcementLinkUrl || '').trim()
+            };
+            onUpdateGeneral(nextInfo);
+            onShowToast('Header announcement bar settings saved!', 'success');
+          };
+
+          const handleRestoreDefaults = () => {
+            setGeneralForm((prev) => ({
+              ...prev,
+              announcementEnabled: true,
+              announcementText: DEFAULT_ANNOUNCEMENT_TEXT,
+              announcementSpeed: DEFAULT_ANNOUNCEMENT_SPEED,
+              announcementLinkText: DEFAULT_ANNOUNCEMENT_LINK_TEXT,
+              announcementLinkUrl: DEFAULT_ANNOUNCEMENT_LINK_URL
+            }));
+          };
+
+          return (
+            <form onSubmit={handleSaveAnnouncement}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+                <div>
+                  <h3 style={{ margin: 0, color: 'var(--primary-color)', fontSize: '1.15rem' }}>
+                    Header Announcement Bar
+                  </h3>
+                  <p style={{ margin: '2px 0 0', color: 'var(--text-light)', fontSize: '0.8rem' }}>
+                    Customize the right-to-left sliding ticker displayed at the top of every page.
+                  </p>
+                </div>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ padding: '8px 18px', fontSize: '0.85rem' }}
+                >
+                  <Save size={16} /> Save Settings
+                </button>
+              </div>
+
+              {/* Live Ticker Preview */}
+              <div
+                style={{
+                  marginBottom: '1.25rem',
+                  padding: '0.9rem',
+                  borderRadius: '10px',
+                  background: '#141414',
+                  border: '1px solid rgba(212, 175, 55, 0.28)'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem' }}>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--primary-color)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Live Header Preview
+                  </span>
+                  <span style={{ fontSize: '0.76rem', color: previewEnabled && previewItems.length > 0 ? '#10b981' : '#a1a1aa' }}>
+                    {previewEnabled
+                      ? previewItems.length > 0
+                        ? `Visible · ${previewItems.length} ${previewItems.length === 1 ? 'message' : 'messages'}`
+                        : 'Hidden · Add at least 1 message'
+                      : 'Hidden on public site'}
+                  </span>
+                </div>
+                {previewEnabled && previewItems.length > 0 ? (
+                  <AnnouncementBar
+                    isPreview
+                    enabled={previewEnabled}
+                    text={generalForm.announcementText}
+                    speed={activeSpeed}
+                    linkText={generalForm.announcementLinkText}
+                    linkUrl={generalForm.announcementLinkUrl}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      padding: '0.65rem 0.85rem',
+                      borderRadius: '8px',
+                      border: '1px dashed rgba(255,255,255,0.16)',
+                      color: '#a1a1aa',
+                      fontSize: '0.82rem'
+                    }}
+                  >
+                    Announcement bar is currently hidden. Enable the toggle below and enter a message to display it in the header.
+                  </div>
+                )}
+              </div>
+
+              {/* Enable / Disable Toggle */}
+              <div
+                style={{
+                  marginBottom: '1.25rem',
+                  padding: '0.95rem 1rem',
+                  borderRadius: '10px',
+                  background: '#161616',
+                  border: '1px solid #2b2b2b',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '1rem'
+                }}
+              >
+                <div>
+                  <label
+                    htmlFor="admin-announcement-enabled"
+                    style={{ display: 'block', fontSize: '0.92rem', fontWeight: 600, color: '#fff', cursor: 'pointer' }}
+                  >
+                    Show Announcement Bar in Header
+                  </label>
+                  <span style={{ fontSize: '0.78rem', color: '#a1a1aa' }}>
+                    Toggle off anytime to hide the top sliding announcement bar without deleting your messages.
+                  </span>
+                </div>
+                <label
+                  htmlFor="admin-announcement-enabled"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', flexShrink: 0 }}
+                >
+                  <input
+                    id="admin-announcement-enabled"
+                    type="checkbox"
+                    checked={previewEnabled}
+                    onChange={(e) =>
+                      setGeneralForm({ ...generalForm, announcementEnabled: e.target.checked })
+                    }
+                    style={{ width: '18px', height: '18px', accentColor: '#d4af37', cursor: 'pointer' }}
+                  />
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: previewEnabled ? '#d4af37' : '#a1a1aa' }}>
+                    {previewEnabled ? 'Active' : 'Hidden'}
+                  </span>
+                </label>
+              </div>
+
+              {/* Messages */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', gap: '8px', flexWrap: 'wrap' }}>
+                  <label
+                    htmlFor="admin-announcement-text"
+                    style={{ fontSize: '0.85rem', color: 'var(--text-light)' }}
+                  >
+                    Announcement Messages (one per line or separated by |)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleRestoreDefaults}
+                    style={{
+                      background: 'transparent',
+                      border: '1px solid rgba(212, 175, 55, 0.35)',
+                      color: '#d4af37',
+                      borderRadius: '6px',
+                      padding: '4px 10px',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px'
+                    }}
+                  >
+                    <RotateCcw size={12} /> Restore Defaults
+                  </button>
+                </div>
+                <textarea
+                  id="admin-announcement-text"
+                  rows={4}
+                  value={generalForm.announcementText ?? ''}
+                  onChange={(e) =>
+                    setGeneralForm({ ...generalForm, announcementText: e.target.value })
+                  }
+                  placeholder="Enter announcements (one per line)..."
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff', lineHeight: 1.5 }}
+                />
+              </div>
+
+              {/* Scroll Speed */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-light)', marginBottom: '6px' }}>
+                  Sliding Speed (Right to Left)
+                </span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }} role="group" aria-label="Announcement scroll speed">
+                  {([
+                    { id: 'slow', label: 'Slow' },
+                    { id: 'normal', label: 'Normal' },
+                    { id: 'fast', label: 'Fast' }
+                  ] as const).map((option) => {
+                    const isSelected = activeSpeed === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() =>
+                          setGeneralForm({ ...generalForm, announcementSpeed: option.id })
+                        }
+                        style={{
+                          padding: '9px 12px',
+                          borderRadius: '8px',
+                          border: isSelected ? '1px solid var(--primary-color)' : '1px solid #2e2e2e',
+                          background: isSelected ? 'rgba(212, 175, 55, 0.16)' : '#1c1c1c',
+                          color: isSelected ? 'var(--primary-color)' : '#e5e5e5',
+                          fontWeight: 600,
+                          fontSize: '0.84rem',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Optional Action Link */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '0.75rem' }}>
+                <div>
+                  <label
+                    htmlFor="admin-announcement-link-text"
+                    style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-light)', marginBottom: '4px' }}
+                  >
+                    Action Link Label (Optional)
+                  </label>
+                  <input
+                    id="admin-announcement-link-text"
+                    type="text"
+                    maxLength={40}
+                    placeholder="e.g., Start a Project"
+                    value={generalForm.announcementLinkText ?? ''}
+                    onChange={(e) =>
+                      setGeneralForm({ ...generalForm, announcementLinkText: e.target.value })
+                    }
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff' }}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="admin-announcement-link-url"
+                    style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-light)', marginBottom: '4px' }}
+                  >
+                    Action Link Destination (Optional)
+                  </label>
+                  <input
+                    id="admin-announcement-link-url"
+                    type="text"
+                    maxLength={300}
+                    placeholder="e.g., /contact or https://..."
+                    value={generalForm.announcementLinkUrl ?? ''}
+                    onChange={(e) =>
+                      setGeneralForm({ ...generalForm, announcementLinkUrl: e.target.value })
+                    }
+                    style={{
+                      width: '100%',
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      background: '#1c1c1c',
+                      border: linkUrlIsInvalid ? '1px solid #ef4444' : '1px solid #2e2e2e',
+                      color: '#fff'
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '1.5rem' }}>
+                <span style={{ fontSize: '0.75rem', color: '#a1a1aa', alignSelf: 'center', marginRight: '4px' }}>
+                  Quick links:
+                </span>
+                {[
+                  { label: 'Contact', url: '/contact' },
+                  { label: 'Services', url: '/services' },
+                  { label: 'Websites', url: '/websites' },
+                  { label: 'Add Review', url: '/#add-review' },
+                  { label: 'Clear Link', url: '' }
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() =>
+                      setGeneralForm({
+                        ...generalForm,
+                        announcementLinkUrl: preset.url,
+                        announcementLinkText:
+                          preset.url === ''
+                            ? ''
+                            : (generalForm.announcementLinkText || '').trim() || preset.label
+                      })
+                    }
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '6px',
+                      border: '1px solid #2e2e2e',
+                      background: '#161616',
+                      color: '#d4d4d8',
+                      fontSize: '0.75rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              {linkUrlIsInvalid && (
+                <p style={{ color: '#f87171', fontSize: '0.8rem', marginBottom: '1rem' }}>
+                  Destination must be an internal path (/contact), anchor (#add-review), or valid https:// URL.
+                </p>
+              )}
+
+              <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '12px' }}>
+                <Check size={18} /> Save Announcement Settings
+              </button>
+            </form>
+          );
+        })()}
 
         {/* TAB 2: SERVICES */}
         {activeTab === 'services' && (

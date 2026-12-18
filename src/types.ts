@@ -197,6 +197,8 @@ export interface TeamMemberData {
   extraLinks?: TeamExtraLink[];
 }
 
+export type AnnouncementSpeed = 'slow' | 'normal' | 'fast';
+
 export interface AgencyGeneralInfo {
   heroTitle: string;
   heroSubtitle: string;
@@ -219,6 +221,11 @@ export interface AgencyGeneralInfo {
   whatsappNumber: string;
   urgentNotice: string;
   partnershipNotice: string;
+  announcementEnabled?: boolean;
+  announcementText?: string;
+  announcementSpeed?: AnnouncementSpeed;
+  announcementLinkText?: string;
+  announcementLinkUrl?: string;
 }
 
 export interface ContactFormData {
@@ -252,6 +259,7 @@ export type PageView =
 export type AdminTab =
   | 'queries'
   | 'general'
+  | 'announcement'
   | 'services'
   | 'projects'
   | 'blogs'

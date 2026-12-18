@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Menu, X, Globe, ChevronDown, Check, Sun, Moon } from 'lucide-react';
-import { PageView } from '../types';
+import { AnnouncementSpeed, PageView } from '../types';
 import { SITE_LOGO_SRC } from '../brand';
+import { AnnouncementBar } from './AnnouncementBar';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { LANGUAGE_OPTIONS, getLanguageMeta } from '../i18n/languages';
@@ -31,13 +32,25 @@ interface NavbarProps {
   setCurrentPage: (page: PageView) => void;
   onOpenServicesPage?: () => void;
   onOpenPage?: (page: PageView) => void;
+  announcementEnabled?: boolean;
+  announcementText?: string;
+  announcementSpeed?: AnnouncementSpeed;
+  announcementLinkText?: string;
+  announcementLinkUrl?: string;
+  onNavigateAnnouncementLink?: (url: string) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   currentPage,
   setCurrentPage,
   onOpenServicesPage,
-  onOpenPage
+  onOpenPage,
+  announcementEnabled,
+  announcementText,
+  announcementSpeed,
+  announcementLinkText,
+  announcementLinkUrl,
+  onNavigateAnnouncementLink
 }) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -117,6 +130,18 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <nav className={`navbar ${isScrolled ? 'scrolled' : ''}`} id="navbar">
+      <AnnouncementBar
+        enabled={announcementEnabled}
+        text={announcementText}
+        speed={announcementSpeed}
+        linkText={announcementLinkText}
+        linkUrl={announcementLinkUrl}
+        onNavigateLink={(url) => {
+          setIsMenuOpen(false);
+          setIsLangMenuOpen(false);
+          onNavigateAnnouncementLink?.(url);
+        }}
+      />
       <div className="nav-container">
         <a
           href="/"

@@ -267,7 +267,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
   ];
 
   return (
-    <div className="services-page-view" style={{ paddingTop: '70px', minHeight: '100vh', background: 'var(--bg-white)', color: 'var(--text-dark)' }}>
+    <div className="services-page-view" style={{ paddingTop: 'var(--site-header-height, 74px)', minHeight: '100vh', background: 'var(--bg-white)', color: 'var(--text-dark)' }}>
       {/* Top Breadcrumb & Return Nav */}
       <div
         style={{
@@ -275,7 +275,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
           background: 'var(--navbar-bg)',
           backdropFilter: 'blur(12px)',
           position: 'sticky',
-          top: '70px',
+          top: 'var(--site-header-height, 74px)',
           zIndex: 40
         }}
       >

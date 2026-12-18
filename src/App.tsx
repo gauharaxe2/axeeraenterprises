@@ -56,6 +56,7 @@ import { Preloader } from './components/Preloader';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { shouldTrackSpaPageView, trackMetaPixelPageView } from './utils/metaPixel';
+import { parseAnnouncementItems } from './utils/announcementUtils';
 
 const AdminPanel = lazy(() =>
   import('./components/AdminPanel/SideAdminPanel').then((mod) => ({ default: mod.SideAdminPanel }))
@@ -584,18 +585,66 @@ const AppContent: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const hasAnnouncementBar = useMemo(
+    () =>
+      activeGeneralInfo.announcementEnabled !== false &&
+      parseAnnouncementItems(activeGeneralInfo.announcementText).length > 0,
+    [activeGeneralInfo.announcementEnabled, activeGeneralInfo.announcementText]
+  );
+
+  const handleNavigateAnnouncementLink = useCallback(
+    (url: string) => {
+      const trimmed = url.trim();
+      if (!trimmed) return;
+      if (trimmed.startsWith('#')) {
+        handleNavigateSection(trimmed.slice(1));
+        return;
+      }
+      const matched = resolveRoute(trimmed, '');
+      if (matched.page === 'home') {
+        handleNavigateSection(matched.section || 'home');
+        return;
+      }
+      if (matched.page !== 'not-found') {
+        const mappedPage = pageFromRoute(matched);
+        if (mappedPage === 'services') {
+          handleOpenServicesPage();
+          return;
+        }
+        if (mappedPage === 'blogs') {
+          handleOpenBlogHub();
+          return;
+        }
+        handleSetCurrentPage(mappedPage);
+        return;
+      }
+      pushUrl(trimmed);
+      applyLocation();
+    },
+    [applyLocation]
+  );
+
   if (adminGate === 'gate') {
     return <AdminGate onSuccess={handleAdminSuccess} />;
   }
 
   return (
     <>
-    <div className="app-container" aria-hidden={preloaderPhase !== 'off'}>
+    <div
+      className={`app-container${hasAnnouncementBar ? ' has-announcement' : ''}`}
+      aria-hidden={preloaderPhase !== 'off'}
+    >
       <Navbar
         currentPage={currentPage}
         setCurrentPage={handleSetCurrentPage}
         onOpenServicesPage={handleOpenServicesPage}
         onOpenPage={handleSetCurrentPage}
+        announcementEnabled={activeGeneralInfo.announcementEnabled}
+        announcementText={activeGeneralInfo.announcementText}
+        announcementSpeed={activeGeneralInfo.announcementSpeed}
+        announcementLinkText={activeGeneralInfo.announcementLinkText}
+        announcementLinkUrl={activeGeneralInfo.announcementLinkUrl}
+        onNavigateAnnouncementLink={handleNavigateAnnouncementLink}
       />
 
       {currentPage === 'home' && (

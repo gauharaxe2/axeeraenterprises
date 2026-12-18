@@ -1,4 +1,10 @@
 import { AgencyGeneralInfo } from '../types';
+import {
+  DEFAULT_ANNOUNCEMENT_LINK_TEXT,
+  DEFAULT_ANNOUNCEMENT_LINK_URL,
+  DEFAULT_ANNOUNCEMENT_SPEED,
+  DEFAULT_ANNOUNCEMENT_TEXT
+} from '../utils/announcementUtils';
 
 export const initialGeneralInfo: AgencyGeneralInfo = {
   heroTitle: "Elevate Your Brand with Premium Digital Solutions",
@@ -20,5 +26,10 @@ export const initialGeneralInfo: AgencyGeneralInfo = {
   contactEmail: "gauharaxe@outlook.com",
   whatsappNumber: "923157338694",
   urgentNotice: "NOTE: If you don't get our response back via e-mail sooner, tap the WhatsApp button for an immediate live response!",
-  partnershipNotice: "We are currently expanding our strategic partner network. Check back soon for new enterprise announcements!"
+  partnershipNotice: "We are currently expanding our strategic partner network. Check back soon for new enterprise announcements!",
+  announcementEnabled: true,
+  announcementText: DEFAULT_ANNOUNCEMENT_TEXT,
+  announcementSpeed: DEFAULT_ANNOUNCEMENT_SPEED,
+  announcementLinkText: DEFAULT_ANNOUNCEMENT_LINK_TEXT,
+  announcementLinkUrl: DEFAULT_ANNOUNCEMENT_LINK_URL
 };

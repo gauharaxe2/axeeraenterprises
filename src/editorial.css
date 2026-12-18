@@ -16,7 +16,7 @@
 
 .editorial-page {
   min-height: 100vh;
-  padding-top: 70px;
+  padding-top: var(--site-header-height, 74px);
   background: var(--bg-white);
   color: var(--text-dark);
 }
@@ -44,7 +44,7 @@
 
 .editorial-topbar {
   position: sticky;
-  top: 70px;
+  top: var(--site-header-height, 74px);
   z-index: 40;
   background: var(--navbar-bg);
   backdrop-filter: blur(12px);

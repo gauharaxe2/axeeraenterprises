@@ -84,7 +84,7 @@ export const BlogHub: React.FC<BlogHubProps> = ({ blogs, onBackToHome, onSelectA
   }, [blogs, searchQuery, selectedCategory, activeTag]);
 
   return (
-    <div style={{ paddingTop: '70px', minHeight: '100vh', background: 'var(--bg-white)', color: 'var(--text-dark)' }}>
+    <div style={{ paddingTop: 'var(--site-header-height, 74px)', minHeight: '100vh', background: 'var(--bg-white)', color: 'var(--text-dark)' }}>
       {/* Blog Hub Hero */}
       <section
         className="dark-surface"
@@ -239,7 +239,7 @@ export const BlogHub: React.FC<BlogHubProps> = ({ blogs, onBackToHome, onSelectA
           borderBottom: '1px solid var(--border-color)',
           padding: '24px 20px',
           position: 'sticky',
-          top: '70px',
+          top: 'var(--site-header-height, 74px)',
           zIndex: 30,
           backdropFilter: 'blur(12px)'
         }}

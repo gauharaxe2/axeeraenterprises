@@ -136,7 +136,7 @@ export const ServiceDetailView: React.FC<ServiceDetailViewProps> = ({
   };
 
   return (
-    <div style={{ paddingTop: '70px', minHeight: '100vh', background: 'var(--bg-white)', color: 'var(--text-dark)' }}>
+    <div style={{ paddingTop: 'var(--site-header-height, 74px)', minHeight: '100vh', background: 'var(--bg-white)', color: 'var(--text-dark)' }}>
       {/* Service Hero */}
       <section
         className="dark-surface"
