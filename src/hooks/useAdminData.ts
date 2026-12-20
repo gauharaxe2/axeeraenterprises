@@ -21,7 +21,7 @@ import { faqsData } from '../data/faqs';
 import { db, testConnection, saveSectionToFirestore, registerObservedSiteContentDocs } from '../utils/firebase';
 import { mergeProjectsWithDefaults } from '../utils/mergeProjects';
 import { isValidMapPin, WAHDAT_COLONY_PIN } from '../utils/maps';
-import { shouldAcceptSnapshotData, formatSyncErrorMessage } from '../utils/firestoreSyncGuard';
+import { shouldAcceptSnapshotData, formatSyncErrorMessage, isFirestoreUnreachableError } from '../utils/firestoreSyncGuard';
 import { parseSiteContentSnapshotDocs, stripEmbeddedImagesForLocalBackup } from '../utils/firestoreSharding';
 import { mergeMissingBuiltinBlogs } from '../utils/blogUtils';
 import { mergeGeneralInfoDefaults } from '../utils/announcementUtils';
@@ -92,6 +92,9 @@ export const useAdminData = (onSyncError?: (message: string) => void) => {
       return true;
     } catch (err) {
       console.warn(`Firestore sync failed for ${sectionId}:`, err);
+      if (isFirestoreUnreachableError(err)) {
+        setSyncStatus('offline');
+      }
       onSyncErrorRef.current?.(formatSyncErrorMessage(sectionId, err));
       return false;
     }
@@ -175,10 +178,11 @@ export const useAdminData = (onSyncError?: (message: string) => void) => {
   // Firestore real-time synchronization between Admin and Front UI
   useEffect(() => {
     let isMounted = true;
+    let receivedServerSnapshot = false;
 
-    // Test connection on boot
+    // Test connection on boot without overriding a live server snapshot that arrives first
     testConnection().then((ok) => {
-      if (isMounted) {
+      if (isMounted && !receivedServerSnapshot) {
         setSyncStatus(ok ? 'connected' : 'offline');
       }
     });
@@ -188,6 +192,10 @@ export const useAdminData = (onSyncError?: (message: string) => void) => {
       collection(db, 'site_content'),
       (snapshot) => {
         if (!isMounted) return;
+
+        if (!snapshot.metadata.fromCache) {
+          receivedServerSnapshot = true;
+        }
 
         const gate = shouldAcceptSnapshotData({
           empty: snapshot.empty,
@@ -521,7 +529,7 @@ export const useAdminData = (onSyncError?: (message: string) => void) => {
       return true;
     } catch (err) {
       console.error('Failed to publish all data to cloud:', err);
-      setSyncStatus('connected');
+      setSyncStatus(isFirestoreUnreachableError(err) ? 'offline' : 'connected');
       return false;
     }
   };

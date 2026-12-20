@@ -4,6 +4,7 @@ import {
   DEFAULT_ADMIN_EMAILS,
   formatSyncErrorMessage,
   isAuthorizedAdminEmail,
+  isFirestoreUnreachableError,
   MAX_FIRESTORE_SECTION_BYTES,
   shouldAcceptSnapshotData,
   validateSectionPayloadSize
@@ -70,4 +71,20 @@ test('formats permission and size errors into clear admin messages', () => {
   assert.match(perm, /sign in with an authorized admin/i);
   const size = formatSyncErrorMessage('blogs', new Error('Document exceeds the maximum allowed size'));
   assert.match(size, /1 MB Firestore limit/i);
+  const offline = formatSyncErrorMessage(
+    'generalInfo',
+    new Error("Could not reach Cloud Firestore backend. Backend didn't respond within 10 seconds.")
+  );
+  assert.match(offline, /temporarily unreachable/i);
+});
+
+test('detects Firestore offline, timeout, and unavailable errors accurately', () => {
+  assert.equal(
+    isFirestoreUnreachableError(new Error("Could not reach Cloud Firestore backend. Backend didn't respond within 10 seconds.")),
+    true
+  );
+  assert.equal(isFirestoreUnreachableError(new Error('Failed to get document because the client is offline.')), true);
+  assert.equal(isFirestoreUnreachableError(new Error('unavailable: backend unreachable')), true);
+  assert.equal(isFirestoreUnreachableError(new Error('DEADLINE_EXCEEDED')), true);
+  assert.equal(isFirestoreUnreachableError(new Error('7 PERMISSION_DENIED')), false);
 });

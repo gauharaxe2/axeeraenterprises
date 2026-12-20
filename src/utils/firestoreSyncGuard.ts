@@ -62,6 +62,19 @@ export function validateSectionPayloadSize(serializedJson: string): { ok: true; 
   return { ok: true, bytes };
 }
 
+export function isFirestoreUnreachableError(error: unknown): boolean {
+  const raw = error instanceof Error ? error.message : String(error ?? '');
+  return (
+    raw.includes('the client is offline') ||
+    raw.includes('Could not reach Cloud Firestore backend') ||
+    raw.includes('unavailable') ||
+    raw.includes('UNAVAILABLE') ||
+    raw.includes('deadline-exceeded') ||
+    raw.includes('DEADLINE_EXCEEDED') ||
+    raw.includes('Failed to get document because the client is offline')
+  );
+}
+
 export function formatSyncErrorMessage(sectionId: string, error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error ?? '');
   if (raw.includes('permission-denied') || raw.includes('PERMISSION_DENIED') || raw.includes('insufficient permissions')) {
@@ -69,6 +82,9 @@ export function formatSyncErrorMessage(sectionId: string, error: unknown): strin
   }
   if (raw.includes('too large') || raw.includes('exceeds the maximum allowed size')) {
     return `Cloud save failed for "${sectionId}": content exceeds the 1 MB Firestore limit. Use smaller images or external image URLs.`;
+  }
+  if (isFirestoreUnreachableError(error)) {
+    return `Cloud sync paused for "${sectionId}": Firestore is temporarily unreachable. Your change is saved locally and will sync once connected.`;
   }
   return `Cloud sync failed for "${sectionId}". Your change is only stored locally until published.`;
 }

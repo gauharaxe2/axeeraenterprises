@@ -1,6 +1,10 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
   doc,
   getDocFromServer,
   setDoc,
@@ -23,6 +27,7 @@ import {
   findStaleShardDocIds,
   groupDocsForBatches
 } from './firestoreSharding';
+import { isFirestoreUnreachableError } from './firestoreSyncGuard';
 import type {
   ReviewSubmissionInput,
   ReviewSubmissionRecord,
@@ -38,8 +43,28 @@ import {
 // Initialize Firebase App
 export const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
-// CRITICAL: Initialize Firestore with custom database ID from config
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// CRITICAL: Initialize Firestore with custom database ID from config,
+// auto-detected HTTP long-polling fallback (prevents 10s WebChannel timeouts
+// behind proxies, VPNs, ad-blockers, or sandboxed iframes), and persistent
+// multi-tab local cache (avoids re-downloading the full collection on every reload).
+function createFirestoreDb(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager()
+        })
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createFirestoreDb();
 
 // Initialize Firebase Auth
 export const auth = getAuth(app);
@@ -103,8 +128,8 @@ export async function testConnection(): Promise<boolean> {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn('Firebase client is offline, using local cache and optimistic state.');
+    if (isFirestoreUnreachableError(error)) {
+      console.warn('Firebase backend is temporarily unreachable; using local cache until connected.');
     }
     return false;
   }
