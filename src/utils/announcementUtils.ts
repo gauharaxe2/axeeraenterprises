@@ -1,4 +1,10 @@
 import type { AgencyGeneralInfo, AnnouncementSpeed } from '../types.ts';
+import {
+  normalizePopupDelayMs,
+  normalizePopupFrequency,
+  normalizePopupLayout,
+  normalizePopupType
+} from './popupAnnouncementUtils.ts';
 
 export const DEFAULT_ANNOUNCEMENT_ITEMS: readonly string[] = [
   'Now booking 2026 Custom Web Platforms, SaaS & Mobile App builds — Direct consultation via WhatsApp (+92-315-7338694)',
@@ -134,6 +140,48 @@ export function mergeGeneralInfoDefaults(
     teamVideoDescription:
       typeof source.teamVideoDescription === 'string'
         ? source.teamVideoDescription
-        : defaults.teamVideoDescription
+        : defaults.teamVideoDescription,
+    popupEnabled:
+      typeof source.popupEnabled === 'boolean'
+        ? source.popupEnabled
+        : defaults.popupEnabled,
+    popupType: normalizePopupType(source.popupType ?? defaults.popupType),
+    popupBadge:
+      typeof source.popupBadge === 'string'
+        ? source.popupBadge
+        : defaults.popupBadge,
+    popupTitle:
+      typeof source.popupTitle === 'string'
+        ? source.popupTitle
+        : defaults.popupTitle,
+    popupMessage:
+      typeof source.popupMessage === 'string'
+        ? source.popupMessage
+        : defaults.popupMessage,
+    popupHighlight:
+      typeof source.popupHighlight === 'string'
+        ? source.popupHighlight
+        : defaults.popupHighlight,
+    popupImageUrl:
+      typeof source.popupImageUrl === 'string'
+        ? source.popupImageUrl
+        : defaults.popupImageUrl,
+    popupCtaText:
+      typeof source.popupCtaText === 'string'
+        ? source.popupCtaText
+        : defaults.popupCtaText,
+    popupCtaUrl:
+      typeof source.popupCtaUrl === 'string'
+        ? source.popupCtaUrl
+        : defaults.popupCtaUrl,
+    popupDismissText:
+      typeof source.popupDismissText === 'string'
+        ? source.popupDismissText
+        : defaults.popupDismissText,
+    popupFrequency: normalizePopupFrequency(
+      source.popupFrequency ?? defaults.popupFrequency
+    ),
+    popupLayout: normalizePopupLayout(source.popupLayout ?? defaults.popupLayout),
+    popupDelayMs: normalizePopupDelayMs(source.popupDelayMs ?? defaults.popupDelayMs)
   };
 }

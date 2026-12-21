@@ -179,91 +179,142 @@ export const useAdminData = (onSyncError?: (message: string) => void) => {
   useEffect(() => {
     let isMounted = true;
     let receivedServerSnapshot = false;
+    let unsubscribeSnapshot: (() => void) | null = null;
 
-    // Test connection on boot without overriding a live server snapshot that arrives first
-    testConnection().then((ok) => {
-      if (isMounted && !receivedServerSnapshot) {
-        setSyncStatus(ok ? 'connected' : 'offline');
+    const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+    const isVisible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+
+    const stopListener = () => {
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
       }
-    });
+    };
 
-    // Real-time listener for all site content sections
-    const unsubscribe = onSnapshot(
-      collection(db, 'site_content'),
-      (snapshot) => {
-        if (!isMounted) return;
+    const startListener = () => {
+      if (!isMounted || unsubscribeSnapshot || !isOnline() || !isVisible()) return;
 
-        if (!snapshot.metadata.fromCache) {
-          receivedServerSnapshot = true;
-        }
+      // Real-time listener for all site content sections (paused while hidden/offline
+      // so idle background tabs don't repeatedly hit Firestore's 10s reconnect timeout).
+      unsubscribeSnapshot = onSnapshot(
+        collection(db, 'site_content'),
+        (snapshot) => {
+          if (!isMounted) return;
 
-        const gate = shouldAcceptSnapshotData({
-          empty: snapshot.empty,
-          fromCache: snapshot.metadata.fromCache,
-          docCount: snapshot.docs.length
-        });
-
-        setSyncStatus(gate.status);
-        if (!gate.apply) {
-          // NEVER auto-seed or overwrite live Firestore when a snapshot arrives empty or offline.
-          return;
-        }
-
-        const docsMap: Record<string, string> = {};
-        snapshot.docs.forEach((docSnap) => {
-          const docData = docSnap.data();
-          if (docData && typeof docData.data === 'string') {
-            docsMap[docSnap.id] = docData.data;
+          if (!snapshot.metadata.fromCache) {
+            receivedServerSnapshot = true;
           }
-        });
 
-        const parsedResult = parseSiteContentSnapshotDocs(docsMap, KNOWN_SECTION_IDS);
-        registerObservedSiteContentDocs(parsedResult.observedShardDocIdsBySection);
+          const gate = shouldAcceptSnapshotData({
+            empty: snapshot.empty,
+            fromCache: snapshot.metadata.fromCache,
+            docCount: snapshot.docs.length
+          });
 
-        const incomingUpdates: Partial<AdminStoreData> = {};
-        const { sections } = parsedResult;
+          setSyncStatus(gate.status);
+          if (!gate.apply) {
+            // NEVER auto-seed or overwrite live Firestore when a snapshot arrives empty or offline.
+            return;
+          }
 
-        if (sections.generalInfo && typeof sections.generalInfo === 'object') {
-          incomingUpdates.generalInfo = withOfficePin(sections.generalInfo as AgencyGeneralInfo);
-        }
-        if (Array.isArray(sections.services)) {
-          incomingUpdates.services = sections.services as ServiceItem[];
-        }
-        if (Array.isArray(sections.projects)) {
-          incomingUpdates.projects = mergeProjectsWithDefaults(sections.projects as Project[]);
-        }
-        if (Array.isArray(sections.blogs)) {
-          incomingUpdates.blogs = sections.blogs as BlogPost[];
-        }
-        if (Array.isArray(sections.team)) {
-          incomingUpdates.team = sections.team as TeamMemberData[];
-        }
-        if (Array.isArray(sections.testimonials)) {
-          incomingUpdates.testimonials = sections.testimonials as Testimonial[];
-        }
-        if (Array.isArray(sections.partnerships)) {
-          incomingUpdates.partnerships = sections.partnerships as PartnershipItem[];
-        }
-        if (Array.isArray(sections.partnerLogos)) {
-          incomingUpdates.partnerLogos = sections.partnerLogos as PartnerLogo[];
-        }
-        if (Array.isArray(sections.faqs)) {
-          incomingUpdates.faqs = sections.faqs as FaqItem[];
-        }
+          const docsMap: Record<string, string> = {};
+          snapshot.docs.forEach((docSnap) => {
+            const docData = docSnap.data();
+            if (docData && typeof docData.data === 'string') {
+              docsMap[docSnap.id] = docData.data;
+            }
+          });
 
-        if (Object.keys(incomingUpdates).length > 0) {
-          setData((prev) => ({ ...prev, ...incomingUpdates }));
+          const parsedResult = parseSiteContentSnapshotDocs(docsMap, KNOWN_SECTION_IDS);
+          registerObservedSiteContentDocs(parsedResult.observedShardDocIdsBySection);
+
+          const incomingUpdates: Partial<AdminStoreData> = {};
+          const { sections } = parsedResult;
+
+          if (sections.generalInfo && typeof sections.generalInfo === 'object') {
+            incomingUpdates.generalInfo = withOfficePin(sections.generalInfo as AgencyGeneralInfo);
+          }
+          if (Array.isArray(sections.services)) {
+            incomingUpdates.services = sections.services as ServiceItem[];
+          }
+          if (Array.isArray(sections.projects)) {
+            incomingUpdates.projects = mergeProjectsWithDefaults(sections.projects as Project[]);
+          }
+          if (Array.isArray(sections.blogs)) {
+            incomingUpdates.blogs = sections.blogs as BlogPost[];
+          }
+          if (Array.isArray(sections.team)) {
+            incomingUpdates.team = sections.team as TeamMemberData[];
+          }
+          if (Array.isArray(sections.testimonials)) {
+            incomingUpdates.testimonials = sections.testimonials as Testimonial[];
+          }
+          if (Array.isArray(sections.partnerships)) {
+            incomingUpdates.partnerships = sections.partnerships as PartnershipItem[];
+          }
+          if (Array.isArray(sections.partnerLogos)) {
+            incomingUpdates.partnerLogos = sections.partnerLogos as PartnerLogo[];
+          }
+          if (Array.isArray(sections.faqs)) {
+            incomingUpdates.faqs = sections.faqs as FaqItem[];
+          }
+
+          if (Object.keys(incomingUpdates).length > 0) {
+            setData((prev) => ({ ...prev, ...incomingUpdates }));
+          }
+        },
+        (error) => {
+          console.warn('Firestore live listener warning:', error);
+          if (isMounted) setSyncStatus('offline');
         }
-      },
-      (error) => {
-        console.warn('Firestore live listener warning:', error);
-        if (isMounted) setSyncStatus('offline');
+      );
+    };
+
+    const handleVisibilityOrConnectivity = () => {
+      if (!isMounted) return;
+      if (!isOnline()) {
+        stopListener();
+        setSyncStatus('offline');
+        return;
       }
-    );
+      if (isVisible()) {
+        startListener();
+      } else {
+        stopListener();
+      }
+    };
+
+    // Test connection on boot only when online, without overriding a live server snapshot that arrives first
+    if (isOnline()) {
+      testConnection().then((ok) => {
+        if (isMounted && !receivedServerSnapshot) {
+          setSyncStatus(ok ? 'connected' : 'offline');
+        }
+      });
+    } else {
+      setSyncStatus('offline');
+    }
+
+    startListener();
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityOrConnectivity);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', handleVisibilityOrConnectivity);
+      window.addEventListener('offline', handleVisibilityOrConnectivity);
+    }
 
     return () => {
       isMounted = false;
-      unsubscribe();
+      stopListener();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityOrConnectivity);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('online', handleVisibilityOrConnectivity);
+        window.removeEventListener('offline', handleVisibilityOrConnectivity);
+      }
     };
   }, []);
 

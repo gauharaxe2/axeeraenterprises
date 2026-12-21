@@ -43,16 +43,21 @@ import {
 // Initialize Firebase App
 export const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
-// CRITICAL: Initialize Firestore with custom database ID from config,
-// auto-detected HTTP long-polling fallback (prevents 10s WebChannel timeouts
-// behind proxies, VPNs, ad-blockers, or sandboxed iframes), and persistent
-// multi-tab local cache (avoids re-downloading the full collection on every reload).
+// CRITICAL: Initialize Firestore with custom database ID from config.
+// Note: Firebase 9.22+ defaults experimentalAutoDetectLongPolling to true, which
+// still tries streaming WebChannel first and stalls behind buffering proxies,
+// VPNs, mobile ISPs, or sandboxed iframes until the 10s online-state timer fires.
+// Forcing HTTP long-polling with a 25s hanging-GET timeout prevents those stalls.
 function createFirestoreDb(): Firestore {
   try {
     return initializeFirestore(
       app,
       {
-        experimentalAutoDetectLongPolling: true,
+        experimentalForceLongPolling: true,
+        experimentalLongPollingOptions: {
+          timeoutSeconds: 25
+        },
+        ignoreUndefinedProperties: true,
         localCache: persistentLocalCache({
           tabManager: persistentMultipleTabManager()
         })
@@ -124,6 +129,9 @@ export function handleFirestoreError(
 
 // Initial connection test as mandated by the Firebase skill
 export async function testConnection(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return false;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return true;

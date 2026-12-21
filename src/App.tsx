@@ -57,6 +57,13 @@ import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { shouldTrackSpaPageView, trackMetaPixelPageView } from './utils/metaPixel';
 import { parseAnnouncementItems } from './utils/announcementUtils';
+import { PopupAnnouncement } from './components/PopupAnnouncement';
+import {
+  POPUP_DAY_STORAGE_KEY,
+  POPUP_SESSION_STORAGE_KEY,
+  resolvePopupAnnouncementConfig,
+  shouldShowPopupForVisit
+} from './utils/popupAnnouncementUtils';
 
 const AdminPanel = lazy(() =>
   import('./components/AdminPanel/SideAdminPanel').then((mod) => ({ default: mod.SideAdminPanel }))
@@ -206,6 +213,8 @@ const AppContent: React.FC = () => {
     return null;
   });
   const [preloaderPhase, setPreloaderPhase] = useState<'on' | 'out' | 'off'>('on');
+  const [isPopupOpen, setIsPopupOpen] = useState(false);
+  const lastOpenedPopupPageKeyRef = useRef<string | null>(null);
 
   // Keep selectedBlog, selectedService, and selectedProject synchronized when live data updates from Firestore
   useEffect(() => {
@@ -592,6 +601,92 @@ const AppContent: React.FC = () => {
     [activeGeneralInfo.announcementEnabled, activeGeneralInfo.announcementText]
   );
 
+  const popupConfig = useMemo(
+    () => resolvePopupAnnouncementConfig(activeGeneralInfo),
+    [activeGeneralInfo]
+  );
+
+  useEffect(() => {
+    setIsPopupOpen(false);
+    lastOpenedPopupPageKeyRef.current = null;
+  }, [pageOpenKey]);
+
+  useEffect(() => {
+    if (isAdminOpen || adminGate !== 'off') {
+      setIsPopupOpen(false);
+      lastOpenedPopupPageKeyRef.current = null;
+      return;
+    }
+
+    if (!popupConfig.enabled || !popupConfig.hasContent) {
+      setIsPopupOpen(false);
+      return;
+    }
+
+    if (preloaderPhase !== 'off') {
+      setIsPopupOpen(false);
+      return;
+    }
+
+    if (lastOpenedPopupPageKeyRef.current === pageOpenKey) {
+      return;
+    }
+
+    let sessionSeen = false;
+    let lastSeenDayMs: number | null = null;
+    try {
+      sessionSeen = window.sessionStorage.getItem(POPUP_SESSION_STORAGE_KEY) === '1';
+      const rawDay = window.localStorage.getItem(POPUP_DAY_STORAGE_KEY);
+      const parsedDay = rawDay ? Number(rawDay) : NaN;
+      lastSeenDayMs = Number.isFinite(parsedDay) ? parsedDay : null;
+    } catch {
+      // Ignore storage access errors in restricted browsers.
+    }
+
+    const canShow = shouldShowPopupForVisit({
+      enabled: popupConfig.enabled,
+      hasContent: popupConfig.hasContent,
+      frequency: popupConfig.frequency,
+      isAdminOpen,
+      adminGate,
+      sessionSeen,
+      lastSeenDayMs
+    });
+
+    if (!canShow) {
+      setIsPopupOpen(false);
+      lastOpenedPopupPageKeyRef.current = pageOpenKey;
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      lastOpenedPopupPageKeyRef.current = pageOpenKey;
+      try {
+        if (popupConfig.frequency === 'once_per_session') {
+          window.sessionStorage.setItem(POPUP_SESSION_STORAGE_KEY, '1');
+        } else if (popupConfig.frequency === 'once_per_day') {
+          window.localStorage.setItem(POPUP_DAY_STORAGE_KEY, String(Date.now()));
+        }
+      } catch {
+        // Ignore storage write errors.
+      }
+      setIsPopupOpen(true);
+    }, popupConfig.delayMs);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    pageOpenKey,
+    preloaderPhase,
+    isAdminOpen,
+    adminGate,
+    popupConfig.enabled,
+    popupConfig.hasContent,
+    popupConfig.frequency,
+    popupConfig.delayMs
+  ]);
+
   const handleNavigateAnnouncementLink = useCallback(
     (url: string) => {
       const trimmed = url.trim();
@@ -874,6 +969,13 @@ const AppContent: React.FC = () => {
       <NotificationToast
         notification={notification}
         onClose={() => setNotification(null)}
+      />
+
+      <PopupAnnouncement
+        config={popupConfig}
+        isOpen={isPopupOpen}
+        onClose={() => setIsPopupOpen(false)}
+        onNavigateLink={handleNavigateAnnouncementLink}
       />
 
       {isAdminOpen && (

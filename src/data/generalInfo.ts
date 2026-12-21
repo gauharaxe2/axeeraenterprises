@@ -11,6 +11,13 @@ import {
   DEFAULT_TEAM_VIDEO_TITLE,
   DEFAULT_TEAM_VIDEO_URL
 } from '../utils/youtubeUtils';
+import {
+  DEFAULT_POPUP_DELAY_MS,
+  DEFAULT_POPUP_FREQUENCY,
+  DEFAULT_POPUP_LAYOUT,
+  DEFAULT_POPUP_TYPE,
+  getDefaultPopupFieldsForType
+} from '../utils/popupAnnouncementUtils';
 
 export const initialGeneralInfo: AgencyGeneralInfo = {
   heroTitle: "Elevate Your Brand with Premium Digital Solutions",
@@ -42,5 +49,11 @@ export const initialGeneralInfo: AgencyGeneralInfo = {
   teamVideoUrl: DEFAULT_TEAM_VIDEO_URL,
   teamVideoEyebrow: DEFAULT_TEAM_VIDEO_EYEBROW,
   teamVideoTitle: DEFAULT_TEAM_VIDEO_TITLE,
-  teamVideoDescription: DEFAULT_TEAM_VIDEO_DESCRIPTION
+  teamVideoDescription: DEFAULT_TEAM_VIDEO_DESCRIPTION,
+  popupEnabled: true,
+  ...getDefaultPopupFieldsForType(DEFAULT_POPUP_TYPE),
+  popupImageUrl: '',
+  popupFrequency: DEFAULT_POPUP_FREQUENCY,
+  popupLayout: DEFAULT_POPUP_LAYOUT,
+  popupDelayMs: DEFAULT_POPUP_DELAY_MS
 };

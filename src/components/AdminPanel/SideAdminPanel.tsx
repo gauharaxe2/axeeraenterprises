@@ -34,7 +34,11 @@ import {
   Clock,
   CheckCircle2,
   Ban,
-  Megaphone
+  Megaphone,
+  BellRing,
+  Calendar,
+  Globe,
+  Trophy
 } from 'lucide-react';
 import {
   AdminTab,
@@ -64,6 +68,21 @@ import {
   sanitizeAnnouncementLink
 } from '../../utils/announcementUtils';
 import { AnnouncementBar } from '../AnnouncementBar';
+import { PopupAnnouncement } from '../PopupAnnouncement';
+import {
+  DEFAULT_POPUP_DELAY_MS,
+  DEFAULT_POPUP_FREQUENCY,
+  DEFAULT_POPUP_LAYOUT,
+  DEFAULT_POPUP_TYPE,
+  POPUP_ANNOUNCEMENT_PRESETS,
+  getDefaultPopupFieldsForType,
+  getPopupPresetMeta,
+  normalizePopupDelayMs,
+  normalizePopupFrequency,
+  normalizePopupLayout,
+  normalizePopupType,
+  resolvePopupAnnouncementConfig
+} from '../../utils/popupAnnouncementUtils';
 import {
   normalizeBlogSections,
   collectArticleImages,
@@ -755,6 +774,7 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
           },
           { id: 'general', label: 'General & Hero', icon: <LayoutTemplate size={15} /> },
           { id: 'announcement', label: 'Announcement Bar', icon: <Megaphone size={15} /> },
+          { id: 'popup', label: 'Pop-Up Notice', icon: <BellRing size={15} /> },
           { id: 'services', label: `Services (${data.services.length})`, icon: <Briefcase size={15} /> },
           { id: 'projects', label: `Websites (${data.projects.length})`, icon: <FolderGit2 size={15} /> },
           { id: 'blogs', label: `Blogs (${data.blogs.length})`, icon: <BookOpen size={15} /> },
@@ -1360,6 +1380,598 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
 
               <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '12px' }}>
                 <Check size={18} /> Save Announcement Settings
+              </button>
+            </form>
+          );
+        })()}
+
+        {/* TAB 1C: POP-UP ANNOUNCEMENT */}
+        {activeTab === 'popup' && (() => {
+          const activeType = normalizePopupType(generalForm.popupType);
+          const activePreset = getPopupPresetMeta(activeType);
+          const activeFrequency = normalizePopupFrequency(generalForm.popupFrequency);
+          const activeLayout = normalizePopupLayout(generalForm.popupLayout);
+          const activeDelayMs = normalizePopupDelayMs(generalForm.popupDelayMs);
+          const previewConfig = resolvePopupAnnouncementConfig(generalForm);
+          const rawCtaUrl = generalForm.popupCtaUrl || '';
+          const ctaUrlIsInvalid =
+            rawCtaUrl.trim().length > 0 && sanitizeAnnouncementLink(rawCtaUrl) === null;
+
+          const getPresetIcon = (type: typeof activeType) => {
+            switch (type) {
+              case 'event':
+                return <Calendar size={16} />;
+              case 'website':
+                return <Globe size={16} />;
+              case 'milestone':
+                return <Trophy size={16} />;
+              case 'partnership':
+                return <Handshake size={16} />;
+            }
+          };
+
+          const handleApplyTemplate = (type: typeof activeType) => {
+            const template = getDefaultPopupFieldsForType(type);
+            setGeneralForm((prev) => ({
+              ...prev,
+              ...template
+            }));
+          };
+
+          const handleRestorePopupDefaults = () => {
+            const defaults = getDefaultPopupFieldsForType(DEFAULT_POPUP_TYPE);
+            setGeneralForm((prev) => ({
+              ...prev,
+              popupEnabled: true,
+              ...defaults,
+              popupImageUrl: '',
+              popupFrequency: DEFAULT_POPUP_FREQUENCY,
+              popupLayout: DEFAULT_POPUP_LAYOUT,
+              popupDelayMs: DEFAULT_POPUP_DELAY_MS
+            }));
+          };
+
+          const handleSavePopup = (e: React.FormEvent) => {
+            e.preventDefault();
+            if (ctaUrlIsInvalid) {
+              onShowToast('Please enter a valid path (e.g. /websites), anchor (#contact), or https:// URL for the button link.', 'error');
+              return;
+            }
+            const trimmedTitle = (generalForm.popupTitle ?? '').trim();
+            const trimmedMessage = (generalForm.popupMessage ?? '').trim();
+            if (generalForm.popupEnabled !== false && !trimmedTitle && !trimmedMessage) {
+              onShowToast('Please add a headline or message before enabling the pop-up notice.', 'error');
+              return;
+            }
+            const nextInfo: AgencyGeneralInfo = {
+              ...data.generalInfo,
+              ...generalForm,
+              popupEnabled: generalForm.popupEnabled !== false,
+              popupType: activeType,
+              popupBadge: (generalForm.popupBadge ?? '').trim(),
+              popupTitle: trimmedTitle,
+              popupMessage: trimmedMessage,
+              popupHighlight: (generalForm.popupHighlight ?? '').trim(),
+              popupImageUrl: (generalForm.popupImageUrl ?? '').trim(),
+              popupCtaText: (generalForm.popupCtaText ?? '').trim(),
+              popupCtaUrl: rawCtaUrl.trim(),
+              popupDismissText: (generalForm.popupDismissText ?? '').trim() || activePreset.defaultDismissText,
+              popupFrequency: activeFrequency,
+              popupLayout: activeLayout,
+              popupDelayMs: activeDelayMs
+            };
+            if (!isWithinCloudStorageBudget(nextInfo)) {
+              onShowToast('Pop-up image is too large for cloud sync. Please upload a smaller image or use an image URL.', 'error');
+              return;
+            }
+            onUpdateGeneral(nextInfo);
+            onShowToast('Pop-up announcement settings saved!', 'success');
+          };
+
+          return (
+            <form onSubmit={handleSavePopup}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+                <div>
+                  <h3 style={{ margin: 0, color: 'var(--primary-color)', fontSize: '1.15rem' }}>
+                    Pop-Up Notification Settings
+                  </h3>
+                  <p style={{ margin: '2px 0 0', color: 'var(--text-light)', fontSize: '0.8rem' }}>
+                    Announce upcoming events, new websites, milestones, or partnerships whenever visitors open a page.
+                  </p>
+                </div>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ padding: '8px 18px', fontSize: '0.85rem' }}
+                >
+                  <Save size={16} /> Save Settings
+                </button>
+              </div>
+
+              {/* Live Pop-Up Preview */}
+              <div
+                style={{
+                  marginBottom: '1.25rem',
+                  padding: '0.95rem',
+                  borderRadius: '10px',
+                  background: '#141414',
+                  border: '1px solid rgba(212, 175, 55, 0.28)'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--primary-color)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Live Pop-Up Preview
+                  </span>
+                  <span style={{ fontSize: '0.76rem', color: previewConfig.enabled && previewConfig.hasContent ? '#10b981' : '#a1a1aa' }}>
+                    {previewConfig.enabled
+                      ? previewConfig.hasContent
+                        ? `Active · ${activePreset.label} · ${activeFrequency === 'every_page' ? 'Every page' : activeFrequency === 'once_per_session' ? 'Once/session' : 'Once/day'}`
+                        : 'Hidden · Add headline or message'
+                      : 'Disabled on public site'}
+                  </span>
+                </div>
+                {previewConfig.enabled && previewConfig.hasContent ? (
+                  <PopupAnnouncement
+                    isPreview
+                    config={previewConfig}
+                    isOpen
+                    onClose={() => {}}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      padding: '0.9rem 1rem',
+                      borderRadius: '8px',
+                      border: '1px dashed rgba(255,255,255,0.16)',
+                      color: '#a1a1aa',
+                      fontSize: '0.82rem'
+                    }}
+                  >
+                    Pop-up notification is currently hidden. Enable the toggle below and enter a headline or message to show it to visitors.
+                  </div>
+                )}
+              </div>
+
+              {/* Enable / Disable Toggle */}
+              <div
+                style={{
+                  marginBottom: '1.25rem',
+                  padding: '0.95rem 1rem',
+                  borderRadius: '10px',
+                  background: '#161616',
+                  border: '1px solid #2b2b2b',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '1rem'
+                }}
+              >
+                <div>
+                  <label
+                    htmlFor="admin-popup-enabled"
+                    style={{ display: 'block', fontSize: '0.92rem', fontWeight: 600, color: '#fff', cursor: 'pointer' }}
+                  >
+                    Show Pop-Up Notification
+                  </label>
+                  <span style={{ fontSize: '0.78rem', color: '#a1a1aa' }}>
+                    Turn off anytime to pause the pop-up without losing your announcement content.
+                  </span>
+                </div>
+                <label
+                  htmlFor="admin-popup-enabled"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', flexShrink: 0 }}
+                >
+                  <input
+                    id="admin-popup-enabled"
+                    type="checkbox"
+                    checked={generalForm.popupEnabled !== false}
+                    onChange={(e) =>
+                      setGeneralForm({ ...generalForm, popupEnabled: e.target.checked })
+                    }
+                    style={{ width: '18px', height: '18px', accentColor: '#d4af37', cursor: 'pointer' }}
+                  />
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: generalForm.popupEnabled !== false ? '#d4af37' : '#a1a1aa' }}>
+                    {generalForm.popupEnabled !== false ? 'Active' : 'Hidden'}
+                  </span>
+                </label>
+              </div>
+
+              {/* Announcement Type Selector (4 options) */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-light)' }}>
+                    Announcement Category
+                  </span>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => handleApplyTemplate(activeType)}
+                      style={{
+                        background: 'rgba(212, 175, 55, 0.12)',
+                        border: '1px solid rgba(212, 175, 55, 0.38)',
+                        color: '#d4af37',
+                        borderRadius: '6px',
+                        padding: '4px 10px',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px'
+                      }}
+                    >
+                      <Sparkles size={12} /> Load Template Copy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRestorePopupDefaults}
+                      style={{
+                        background: 'transparent',
+                        border: '1px solid #333',
+                        color: '#d4d4d8',
+                        borderRadius: '6px',
+                        padding: '4px 10px',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px'
+                      }}
+                    >
+                      <RotateCcw size={12} /> Restore Default
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '8px' }}
+                  role="group"
+                  aria-label="Pop-up announcement category"
+                >
+                  {POPUP_ANNOUNCEMENT_PRESETS.map((preset) => {
+                    const isSelected = activeType === preset.type;
+                    return (
+                      <button
+                        key={preset.type}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() =>
+                          setGeneralForm((prev) => ({
+                            ...prev,
+                            popupType: preset.type
+                          }))
+                        }
+                        style={{
+                          textAlign: 'left',
+                          padding: '10px 12px',
+                          borderRadius: '9px',
+                          border: isSelected ? '1px solid var(--primary-color)' : '1px solid #2e2e2e',
+                          background: isSelected ? 'rgba(212, 175, 55, 0.14)' : '#1a1a1a',
+                          color: isSelected ? '#fff' : '#d4d4d8',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '4px'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontWeight: 700, fontSize: '0.84rem', color: isSelected ? 'var(--primary-color)' : '#f4f4f5' }}>
+                          {getPresetIcon(preset.type)}
+                          <span>{preset.label}</span>
+                        </div>
+                        <span style={{ fontSize: '0.73rem', color: '#a1a1aa', lineHeight: 1.35 }}>
+                          {preset.helperDescription}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Frequency, Layout & Delay */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px', marginBottom: '1.25rem' }}>
+                <div>
+                  <span style={{ display: 'block', fontSize: '0.82rem', color: 'var(--text-light)', marginBottom: '6px' }}>
+                    When to Show
+                  </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }} role="group" aria-label="Pop-up display frequency">
+                    {([
+                      { id: 'every_page', label: 'Every Page Visit' },
+                      { id: 'once_per_session', label: 'Once per Session' },
+                      { id: 'once_per_day', label: 'Once per Day' }
+                    ] as const).map((option) => {
+                      const isSelected = activeFrequency === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => setGeneralForm({ ...generalForm, popupFrequency: option.id })}
+                          style={{
+                            padding: '8px 11px',
+                            borderRadius: '7px',
+                            border: isSelected ? '1px solid var(--primary-color)' : '1px solid #2e2e2e',
+                            background: isSelected ? 'rgba(212, 175, 55, 0.16)' : '#1c1c1c',
+                            color: isSelected ? 'var(--primary-color)' : '#e5e5e5',
+                            fontWeight: 600,
+                            fontSize: '0.8rem',
+                            textAlign: 'left',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <span style={{ display: 'block', fontSize: '0.82rem', color: 'var(--text-light)', marginBottom: '6px' }}>
+                    Presentation Style
+                  </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }} role="group" aria-label="Pop-up presentation layout">
+                    {([
+                      { id: 'modal', label: 'Centered Pop-Up' },
+                      { id: 'corner', label: 'Bottom-Left Card' }
+                    ] as const).map((option) => {
+                      const isSelected = activeLayout === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => setGeneralForm({ ...generalForm, popupLayout: option.id })}
+                          style={{
+                            padding: '8px 11px',
+                            borderRadius: '7px',
+                            border: isSelected ? '1px solid var(--primary-color)' : '1px solid #2e2e2e',
+                            background: isSelected ? 'rgba(212, 175, 55, 0.16)' : '#1c1c1c',
+                            color: isSelected ? 'var(--primary-color)' : '#e5e5e5',
+                            fontWeight: 600,
+                            fontSize: '0.8rem',
+                            textAlign: 'left',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="admin-popup-delay"
+                    style={{ display: 'block', fontSize: '0.82rem', color: 'var(--text-light)', marginBottom: '6px' }}
+                  >
+                    Open Delay (After Page Ready)
+                  </label>
+                  <select
+                    id="admin-popup-delay"
+                    value={activeDelayMs}
+                    onChange={(e) =>
+                      setGeneralForm({ ...generalForm, popupDelayMs: Number(e.target.value) })
+                    }
+                    style={{
+                      width: '100%',
+                      padding: '9px 12px',
+                      borderRadius: '7px',
+                      background: '#1c1c1c',
+                      border: '1px solid #2e2e2e',
+                      color: '#fff',
+                      fontSize: '0.85rem'
+                    }}
+                  >
+                    <option value={400}>0.4 seconds (Fast)</option>
+                    <option value={600}>0.6 seconds (Default)</option>
+                    <option value={1000}>1 second</option>
+                    <option value={2000}>2 seconds</option>
+                    <option value={3000}>3 seconds</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Copy Fields */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '1rem' }}>
+                <div>
+                  <label
+                    htmlFor="admin-popup-badge"
+                    style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-light)', marginBottom: '4px' }}
+                  >
+                    Badge Label
+                  </label>
+                  <input
+                    id="admin-popup-badge"
+                    type="text"
+                    maxLength={60}
+                    placeholder={activePreset.defaultBadge}
+                    value={generalForm.popupBadge ?? ''}
+                    onChange={(e) => setGeneralForm({ ...generalForm, popupBadge: e.target.value })}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff' }}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="admin-popup-highlight"
+                    style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-light)', marginBottom: '4px' }}
+                  >
+                    Highlight / Date / Meta (Optional)
+                  </label>
+                  <input
+                    id="admin-popup-highlight"
+                    type="text"
+                    maxLength={120}
+                    placeholder={activePreset.defaultHighlight}
+                    value={generalForm.popupHighlight ?? ''}
+                    onChange={(e) => setGeneralForm({ ...generalForm, popupHighlight: e.target.value })}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '1rem' }}>
+                <label
+                  htmlFor="admin-popup-title"
+                  style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-light)', marginBottom: '4px' }}
+                >
+                  Headline
+                </label>
+                <input
+                  id="admin-popup-title"
+                  type="text"
+                  maxLength={140}
+                  placeholder={activePreset.defaultTitle}
+                  value={generalForm.popupTitle ?? ''}
+                  onChange={(e) => setGeneralForm({ ...generalForm, popupTitle: e.target.value })}
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff' }}
+                />
+              </div>
+
+              <div style={{ marginBottom: '1rem' }}>
+                <label
+                  htmlFor="admin-popup-message"
+                  style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-light)', marginBottom: '4px' }}
+                >
+                  Announcement Message
+                </label>
+                <textarea
+                  id="admin-popup-message"
+                  rows={3}
+                  maxLength={500}
+                  placeholder={activePreset.defaultMessage}
+                  value={generalForm.popupMessage ?? ''}
+                  onChange={(e) => setGeneralForm({ ...generalForm, popupMessage: e.target.value })}
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff', lineHeight: 1.5 }}
+                />
+              </div>
+
+              <ImageUploadField
+                id="admin-popup-image"
+                label="Banner Image (Optional)"
+                value={generalForm.popupImageUrl || ''}
+                onChange={(nextUrl) => setGeneralForm({ ...generalForm, popupImageUrl: nextUrl })}
+                onError={(msg) => onShowToast(msg, 'error')}
+                shape="rounded"
+                previewFallbackText="AX"
+                maxDimension={SERVICE_IMAGE_MAX_DIMENSION}
+                urlPlaceholder="https://example.com/announcement-banner.jpg"
+                helperText="Add an optional event flyer, website screenshot, milestone graphic, or partner logo banner."
+                uploadButtonLabel="Upload Banner Image"
+              />
+
+              {/* CTA & Dismiss Controls */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '0.75rem' }}>
+                <div>
+                  <label
+                    htmlFor="admin-popup-cta-text"
+                    style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-light)', marginBottom: '4px' }}
+                  >
+                    Primary Button Text (Optional)
+                  </label>
+                  <input
+                    id="admin-popup-cta-text"
+                    type="text"
+                    maxLength={60}
+                    placeholder={activePreset.defaultCtaText}
+                    value={generalForm.popupCtaText ?? ''}
+                    onChange={(e) => setGeneralForm({ ...generalForm, popupCtaText: e.target.value })}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff' }}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="admin-popup-cta-url"
+                    style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-light)', marginBottom: '4px' }}
+                  >
+                    Primary Button Destination (Optional)
+                  </label>
+                  <input
+                    id="admin-popup-cta-url"
+                    type="text"
+                    maxLength={300}
+                    placeholder={activePreset.defaultCtaUrl}
+                    value={generalForm.popupCtaUrl ?? ''}
+                    onChange={(e) => setGeneralForm({ ...generalForm, popupCtaUrl: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      background: '#1c1c1c',
+                      border: ctaUrlIsInvalid ? '1px solid #ef4444' : '1px solid #2e2e2e',
+                      color: '#fff'
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '1rem' }}>
+                <span style={{ fontSize: '0.75rem', color: '#a1a1aa', alignSelf: 'center', marginRight: '4px' }}>
+                  Quick links:
+                </span>
+                {[
+                  { label: 'Websites', url: '/websites' },
+                  { label: 'Partnership', url: '/partnership' },
+                  { label: 'Contact', url: '/contact' },
+                  { label: 'About', url: '/about' },
+                  { label: 'Services', url: '/services' },
+                  { label: 'Clear', url: '' }
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() =>
+                      setGeneralForm({
+                        ...generalForm,
+                        popupCtaUrl: preset.url,
+                        popupCtaText:
+                          preset.url === ''
+                            ? ''
+                            : (generalForm.popupCtaText || '').trim() || preset.label
+                      })
+                    }
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '6px',
+                      border: '1px solid #2e2e2e',
+                      background: '#161616',
+                      color: '#d4d4d8',
+                      fontSize: '0.75rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              {ctaUrlIsInvalid && (
+                <p style={{ color: '#f87171', fontSize: '0.8rem', marginBottom: '1rem' }}>
+                  Destination must be an internal path (/websites), anchor (#contact), or valid https:// URL.
+                </p>
+              )}
+
+              <div style={{ marginBottom: '1.5rem' }}>
+                <label
+                  htmlFor="admin-popup-dismiss-text"
+                  style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-light)', marginBottom: '4px' }}
+                >
+                  Dismiss Button Label
+                </label>
+                <input
+                  id="admin-popup-dismiss-text"
+                  type="text"
+                  maxLength={40}
+                  placeholder={activePreset.defaultDismissText}
+                  value={generalForm.popupDismissText ?? ''}
+                  onChange={(e) => setGeneralForm({ ...generalForm, popupDismissText: e.target.value })}
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff' }}
+                />
+              </div>
+
+              <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '12px' }}>
+                <Check size={18} /> Save Pop-Up Settings
               </button>
             </form>
           );

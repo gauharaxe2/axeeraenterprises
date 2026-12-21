@@ -232,7 +232,24 @@ export interface AgencyGeneralInfo {
   teamVideoEyebrow?: string;
   teamVideoTitle?: string;
   teamVideoDescription?: string;
+  popupEnabled?: boolean;
+  popupType?: PopupAnnouncementType;
+  popupBadge?: string;
+  popupTitle?: string;
+  popupMessage?: string;
+  popupHighlight?: string;
+  popupImageUrl?: string;
+  popupCtaText?: string;
+  popupCtaUrl?: string;
+  popupDismissText?: string;
+  popupFrequency?: PopupAnnouncementFrequency;
+  popupLayout?: PopupAnnouncementLayout;
+  popupDelayMs?: number;
 }
+
+export type PopupAnnouncementType = 'event' | 'website' | 'milestone' | 'partnership';
+export type PopupAnnouncementFrequency = 'every_page' | 'once_per_session' | 'once_per_day';
+export type PopupAnnouncementLayout = 'modal' | 'corner';
 
 export interface ContactFormData {
   name: string;
@@ -266,6 +283,7 @@ export type AdminTab =
   | 'queries'
   | 'general'
   | 'announcement'
+  | 'popup'
   | 'services'
   | 'projects'
   | 'blogs'
