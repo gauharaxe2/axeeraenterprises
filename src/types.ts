@@ -195,6 +195,7 @@ export interface TeamMemberData {
     github?: string;
   };
   extraLinks?: TeamExtraLink[];
+  youtubeVideoUrl?: string;
 }
 
 export type AnnouncementSpeed = 'slow' | 'normal' | 'fast';
@@ -226,6 +227,11 @@ export interface AgencyGeneralInfo {
   announcementSpeed?: AnnouncementSpeed;
   announcementLinkText?: string;
   announcementLinkUrl?: string;
+  teamVideoEnabled?: boolean;
+  teamVideoUrl?: string;
+  teamVideoEyebrow?: string;
+  teamVideoTitle?: string;
+  teamVideoDescription?: string;
 }
 
 export interface ContactFormData {

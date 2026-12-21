@@ -102,6 +102,16 @@ import {
   sanitizeMemberSkills
 } from '../../utils/teamProfile';
 import {
+  DEFAULT_TEAM_VIDEO_DESCRIPTION,
+  DEFAULT_TEAM_VIDEO_EYEBROW,
+  DEFAULT_TEAM_VIDEO_TITLE,
+  DEFAULT_TEAM_VIDEO_URL,
+  extractYouTubeVideoId,
+  getYouTubeEmbedUrl,
+  getYouTubeWatchUrl
+} from '../../utils/youtubeUtils';
+import { SocialPlatformIcon } from '../SocialPlatformIcon';
+import {
   CLOUD_STORAGE_MAX_BYTES,
   PROJECT_IMAGE_MAX_DIMENSION,
   REVIEW_AVATAR_MAX_DIMENSION,
@@ -4141,8 +4151,275 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
         )}
 
         {/* TAB 5: TEAM MEMBERS - FULL MULTI-MEMBER CRUD */}
-        {activeTab === 'team' && (
+        {activeTab === 'team' && (() => {
+          const teamVideoEnabled = generalForm.teamVideoEnabled !== false;
+          const rawTeamVideoUrl = generalForm.teamVideoUrl ?? DEFAULT_TEAM_VIDEO_URL;
+          const teamVideoId = extractYouTubeVideoId(rawTeamVideoUrl);
+          const teamVideoEmbedUrl = getYouTubeEmbedUrl(rawTeamVideoUrl);
+          const teamVideoWatchUrl = getYouTubeWatchUrl(rawTeamVideoUrl);
+          const teamVideoUrlInvalid = rawTeamVideoUrl.trim().length > 0 && !teamVideoId;
+
+          const handleSaveTeamVideoSettings = (e: React.FormEvent) => {
+            e.preventDefault();
+            if (teamVideoEnabled && teamVideoUrlInvalid) {
+              onShowToast(
+                'Please enter a valid YouTube video URL (watch, share, embed, Shorts) or 11-character video ID.',
+                'error'
+              );
+              return;
+            }
+            const nextInfo: AgencyGeneralInfo = {
+              ...data.generalInfo,
+              ...generalForm,
+              teamVideoEnabled,
+              teamVideoUrl: rawTeamVideoUrl.trim() ? (teamVideoWatchUrl || rawTeamVideoUrl.trim()) : '',
+              teamVideoEyebrow: (generalForm.teamVideoEyebrow ?? DEFAULT_TEAM_VIDEO_EYEBROW).trim(),
+              teamVideoTitle: (generalForm.teamVideoTitle ?? DEFAULT_TEAM_VIDEO_TITLE).trim() || DEFAULT_TEAM_VIDEO_TITLE,
+              teamVideoDescription: (generalForm.teamVideoDescription ?? DEFAULT_TEAM_VIDEO_DESCRIPTION).trim()
+            };
+            onUpdateGeneral(nextInfo);
+            onShowToast('Team YouTube video settings saved!', 'success');
+          };
+
+          const handleRestoreTeamVideoDefaults = () => {
+            setGeneralForm((prev) => ({
+              ...prev,
+              teamVideoEnabled: true,
+              teamVideoUrl: DEFAULT_TEAM_VIDEO_URL,
+              teamVideoEyebrow: DEFAULT_TEAM_VIDEO_EYEBROW,
+              teamVideoTitle: DEFAULT_TEAM_VIDEO_TITLE,
+              teamVideoDescription: DEFAULT_TEAM_VIDEO_DESCRIPTION
+            }));
+          };
+
+          const memberVideoRaw = editingTeamMember?.youtubeVideoUrl || '';
+          const memberVideoEmbedUrl = getYouTubeEmbedUrl(memberVideoRaw);
+          const memberVideoInvalid = memberVideoRaw.trim().length > 0 && !memberVideoEmbedUrl;
+
+          return (
           <div>
+            {/* Featured Team Page YouTube Video Settings */}
+            <form
+              onSubmit={handleSaveTeamVideoSettings}
+              style={{
+                background: '#141414',
+                padding: '1.15rem',
+                borderRadius: '10px',
+                border: '1px solid rgba(212, 175, 55, 0.25)',
+                marginBottom: '1.5rem'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '8px',
+                      background: 'rgba(239, 68, 68, 0.14)',
+                      border: '1px solid rgba(239, 68, 68, 0.35)',
+                      color: '#f87171',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}
+                  >
+                    <SocialPlatformIcon platform="youtube" size={17} />
+                  </span>
+                  <div>
+                    <h3 style={{ margin: 0, color: 'var(--primary-color)', fontSize: '1.02rem' }}>
+                      Team Page YouTube Video
+                    </h3>
+                    <p style={{ margin: '2px 0 0', color: 'var(--text-light)', fontSize: '0.76rem' }}>
+                      Configure the featured YouTube video shown on the Team page.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRestoreTeamVideoDefaults}
+                  className="btn btn-outline"
+                  style={{ padding: '5px 10px', fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                >
+                  <RotateCcw size={13} /> Restore Default
+                </button>
+              </div>
+
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  padding: '0.65rem 0.85rem',
+                  borderRadius: '8px',
+                  background: '#1c1c1c',
+                  border: '1px solid #2e2e2e',
+                  marginBottom: '0.9rem',
+                  cursor: 'pointer'
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#fff', fontSize: '0.84rem', fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    checked={teamVideoEnabled}
+                    onChange={(e) =>
+                      setGeneralForm((prev) => ({ ...prev, teamVideoEnabled: e.target.checked }))
+                    }
+                    style={{ width: '16px', height: '16px', accentColor: 'var(--primary-color)', cursor: 'pointer' }}
+                  />
+                  Show YouTube Video on Team Page
+                </span>
+                <span style={{ fontSize: '0.72rem', fontWeight: 600, color: teamVideoEnabled ? '#4ade80' : '#a3a3a3' }}>
+                  {teamVideoEnabled ? 'Visible on /team' : 'Hidden from /team'}
+                </span>
+              </label>
+
+              {/* Live Preview */}
+              <div style={{ marginBottom: '0.95rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--text-light)', fontWeight: 600 }}>
+                    Live Preview
+                  </span>
+                  {teamVideoWatchUrl && (
+                    <a
+                      href={teamVideoWatchUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ fontSize: '0.74rem', color: 'var(--primary-color)', display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'none' }}
+                    >
+                      Open on YouTube <ExternalLink size={12} />
+                    </a>
+                  )}
+                </div>
+                {teamVideoEmbedUrl && teamVideoEnabled ? (
+                  <div
+                    style={{
+                      position: 'relative',
+                      width: '100%',
+                      aspectRatio: '16 / 9',
+                      borderRadius: '8px',
+                      overflow: 'hidden',
+                      background: '#0a0a0a',
+                      border: '1px solid rgba(255, 255, 255, 0.12)'
+                    }}
+                  >
+                    <iframe
+                      src={teamVideoEmbedUrl}
+                      title="Team YouTube Video Preview"
+                      loading="lazy"
+                      frameBorder="0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      allowFullScreen
+                      style={{ width: '100%', height: '100%', border: 0, display: 'block' }}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      padding: '0.95rem',
+                      borderRadius: '8px',
+                      background: '#0e0e0e',
+                      border: '1px dashed rgba(255, 255, 255, 0.16)',
+                      color: teamVideoUrlInvalid ? '#fca5a5' : '#a3a3a3',
+                      fontSize: '0.78rem',
+                      textAlign: 'center'
+                    }}
+                  >
+                    {!teamVideoEnabled
+                      ? 'Video section is hidden on the Team page. Toggle it on to show it again.'
+                      : teamVideoUrlInvalid
+                      ? 'Enter a valid YouTube video URL or 11-character video ID to preview.'
+                      : 'Paste a YouTube video link or ID below to see a live preview.'}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ marginBottom: '0.8rem' }}>
+                <label htmlFor="team-video-url" style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-light)', marginBottom: '4px' }}>
+                  YouTube Video URL or ID
+                </label>
+                <input
+                  id="team-video-url"
+                  type="text"
+                  placeholder="https://www.youtube.com/watch?v=7xiVMuv-A2g or 7xiVMuv-A2g"
+                  value={rawTeamVideoUrl}
+                  onChange={(e) =>
+                    setGeneralForm((prev) => ({ ...prev, teamVideoUrl: e.target.value }))
+                  }
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    borderRadius: '6px',
+                    background: '#1c1c1c',
+                    border: `1px solid ${teamVideoUrlInvalid ? '#ef4444' : '#2e2e2e'}`,
+                    color: '#fff',
+                    fontSize: '0.84rem'
+                  }}
+                />
+                <p style={{ margin: '4px 0 0', fontSize: '0.71rem', color: teamVideoUrlInvalid ? '#f87171' : '#8b8b8b' }}>
+                  {teamVideoUrlInvalid
+                    ? 'Invalid YouTube video URL or ID. Channel links (e.g. youtube.com/@name) cannot be embedded.'
+                    : 'Supports youtube.com/watch?v=..., youtu.be/..., /embed/..., /shorts/..., or an 11-character video ID.'}
+                </p>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '10px', marginBottom: '0.8rem' }}>
+                <div>
+                  <label htmlFor="team-video-eyebrow" style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-light)', marginBottom: '4px' }}>
+                    Section Eyebrow
+                  </label>
+                  <input
+                    id="team-video-eyebrow"
+                    type="text"
+                    placeholder={DEFAULT_TEAM_VIDEO_EYEBROW}
+                    value={generalForm.teamVideoEyebrow ?? DEFAULT_TEAM_VIDEO_EYEBROW}
+                    onChange={(e) =>
+                      setGeneralForm((prev) => ({ ...prev, teamVideoEyebrow: e.target.value }))
+                    }
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff', fontSize: '0.82rem' }}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="team-video-title" style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-light)', marginBottom: '4px' }}>
+                    Section Title
+                  </label>
+                  <input
+                    id="team-video-title"
+                    type="text"
+                    placeholder={DEFAULT_TEAM_VIDEO_TITLE}
+                    value={generalForm.teamVideoTitle ?? DEFAULT_TEAM_VIDEO_TITLE}
+                    onChange={(e) =>
+                      setGeneralForm((prev) => ({ ...prev, teamVideoTitle: e.target.value }))
+                    }
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff', fontSize: '0.82rem' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '0.9rem' }}>
+                <label htmlFor="team-video-description" style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-light)', marginBottom: '4px' }}>
+                  Section Description
+                </label>
+                <textarea
+                  id="team-video-description"
+                  rows={2}
+                  placeholder={DEFAULT_TEAM_VIDEO_DESCRIPTION}
+                  value={generalForm.teamVideoDescription ?? DEFAULT_TEAM_VIDEO_DESCRIPTION}
+                  onChange={(e) =>
+                    setGeneralForm((prev) => ({ ...prev, teamVideoDescription: e.target.value }))
+                  }
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff', fontSize: '0.82rem', resize: 'vertical' }}
+                />
+              </div>
+
+              <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '9px 14px', fontSize: '0.86rem' }}>
+                <Save size={15} /> Save Video Settings
+              </button>
+            </form>
+
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <div>
                 <h3 style={{ margin: 0, color: 'var(--primary-color)', fontSize: '1.15rem' }}>
@@ -4245,6 +4522,64 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
                     onChange={(e) => setEditingTeamMember(editingTeamMember ? { ...editingTeamMember, bio: e.target.value } : null)}
                     style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', background: '#1c1c1c', border: '1px solid #2e2e2e', color: '#fff' }}
                   />
+                </div>
+
+                {/* Optional Per-Member YouTube Introduction Video */}
+                <div style={{ marginBottom: '1rem' }}>
+                  <label htmlFor="team-member-youtube-url" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: 'var(--text-light)', marginBottom: '4px' }}>
+                    <SocialPlatformIcon platform="youtube" size={14} />
+                    <span>Introduction YouTube Video (Optional)</span>
+                  </label>
+                  <input
+                    id="team-member-youtube-url"
+                    type="text"
+                    placeholder="https://www.youtube.com/watch?v=... or video ID"
+                    value={memberVideoRaw}
+                    onChange={(e) =>
+                      setEditingTeamMember(
+                        editingTeamMember ? { ...editingTeamMember, youtubeVideoUrl: e.target.value } : null
+                      )
+                    }
+                    style={{
+                      width: '100%',
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      background: '#1c1c1c',
+                      border: `1px solid ${memberVideoInvalid ? '#ef4444' : '#2e2e2e'}`,
+                      color: '#fff',
+                      fontSize: '0.84rem'
+                    }}
+                  />
+                  {memberVideoInvalid && (
+                    <p style={{ margin: '4px 0 0', fontSize: '0.72rem', color: '#f87171' }}>
+                      Enter a valid YouTube video URL or 11-character video ID.
+                    </p>
+                  )}
+                  {memberVideoEmbedUrl && (
+                    <div
+                      style={{
+                        marginTop: '8px',
+                        position: 'relative',
+                        width: '100%',
+                        aspectRatio: '16 / 9',
+                        borderRadius: '8px',
+                        overflow: 'hidden',
+                        background: '#0a0a0a',
+                        border: '1px solid rgba(255, 255, 255, 0.1)'
+                      }}
+                    >
+                      <iframe
+                        src={memberVideoEmbedUrl}
+                        title={`${editingTeamMember?.name || 'Team Member'} Video Preview`}
+                        loading="lazy"
+                        frameBorder="0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        allowFullScreen
+                        style={{ width: '100%', height: '100%', border: 0, display: 'block' }}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Skills & Technical Specializations Editor */}
@@ -4565,11 +4900,16 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
                         onShowToast('Please provide member name and title', 'error');
                         return;
                       }
+                      if (memberVideoInvalid) {
+                        onShowToast('Please enter a valid YouTube video URL or leave it blank.', 'error');
+                        return;
+                      }
                       const { socials, extraLinks } = editableLinksToMemberSocials(editingTeamLinks);
                       const pendingSkills = newSkillInput.trim()
                         ? addMemberSkill(editingTeamSkills, newSkillInput)
                         : editingTeamSkills;
                       const sanitizedSkills = sanitizeMemberSkills(pendingSkills);
+                      const normalizedMemberVideo = getYouTubeWatchUrl(editingTeamMember.youtubeVideoUrl) || undefined;
                       const sanitizedMember: TeamMemberData = {
                         ...editingTeamMember,
                         name: editingTeamMember.name.trim(),
@@ -4577,7 +4917,8 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
                         imageUrl: sanitizeDisplayImageUrl(editingTeamMember.imageUrl),
                         skills: sanitizedSkills,
                         socials,
-                        extraLinks
+                        extraLinks,
+                        ...(normalizedMemberVideo ? { youtubeVideoUrl: normalizedMemberVideo } : { youtubeVideoUrl: undefined })
                       };
                       if (isCreatingTeamMember) {
                         onAddTeamMember(sanitizedMember);
@@ -4629,6 +4970,7 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
                     </p>
                     <p style={{ margin: '4px 0 0', fontSize: '0.72rem', color: '#a3a3a3' }}>
                       {resolveMemberSkills(member).length} specializations &bull; {configuredLinks.length} profile {configuredLinks.length === 1 ? 'link' : 'links'} active
+                      {getYouTubeEmbedUrl(member.youtubeVideoUrl) ? ' • Intro video attached' : ''}
                       {configuredLinks.length > 0 ? `: ${configuredLinks.map((l) => l.label).slice(0, 4).join(', ')}${configuredLinks.length > 4 ? ` +${configuredLinks.length - 4} more` : ''}` : ''}
                     </p>
                   </div>
@@ -4684,7 +5026,8 @@ export const SideAdminPanel: React.FC<SideAdminPanelProps> = ({
               })}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* TAB 6: TESTIMONIALS */}
         {activeTab === 'testimonials' && (

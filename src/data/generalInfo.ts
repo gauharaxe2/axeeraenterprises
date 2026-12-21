@@ -5,6 +5,12 @@ import {
   DEFAULT_ANNOUNCEMENT_SPEED,
   DEFAULT_ANNOUNCEMENT_TEXT
 } from '../utils/announcementUtils';
+import {
+  DEFAULT_TEAM_VIDEO_DESCRIPTION,
+  DEFAULT_TEAM_VIDEO_EYEBROW,
+  DEFAULT_TEAM_VIDEO_TITLE,
+  DEFAULT_TEAM_VIDEO_URL
+} from '../utils/youtubeUtils';
 
 export const initialGeneralInfo: AgencyGeneralInfo = {
   heroTitle: "Elevate Your Brand with Premium Digital Solutions",
@@ -31,5 +37,10 @@ export const initialGeneralInfo: AgencyGeneralInfo = {
   announcementText: DEFAULT_ANNOUNCEMENT_TEXT,
   announcementSpeed: DEFAULT_ANNOUNCEMENT_SPEED,
   announcementLinkText: DEFAULT_ANNOUNCEMENT_LINK_TEXT,
-  announcementLinkUrl: DEFAULT_ANNOUNCEMENT_LINK_URL
+  announcementLinkUrl: DEFAULT_ANNOUNCEMENT_LINK_URL,
+  teamVideoEnabled: true,
+  teamVideoUrl: DEFAULT_TEAM_VIDEO_URL,
+  teamVideoEyebrow: DEFAULT_TEAM_VIDEO_EYEBROW,
+  teamVideoTitle: DEFAULT_TEAM_VIDEO_TITLE,
+  teamVideoDescription: DEFAULT_TEAM_VIDEO_DESCRIPTION
 };

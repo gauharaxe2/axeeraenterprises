@@ -763,6 +763,7 @@ const AppContent: React.FC = () => {
       {currentPage === 'team' && (
         <TeamPage
           team={data.team}
+          generalInfo={data.generalInfo}
           onBackToHome={handleBackToHome}
           onContactClick={() => handleSetCurrentPage('contact')}
         />

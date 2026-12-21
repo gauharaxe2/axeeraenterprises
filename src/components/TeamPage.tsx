@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowRight, Award, CheckCircle2 } from 'lucide-react';
-import { TeamMemberData } from '../types';
+import { TeamMemberData, AgencyGeneralInfo } from '../types';
 import { collectTeamSocialLinks } from '../utils/teamSocials';
 import {
   DEFAULT_FOUNDER_SKILLS,
@@ -8,6 +8,7 @@ import {
   resolveMemberBiography,
   resolveMemberSkills
 } from '../utils/teamProfile';
+import { getYouTubeEmbedUrl, resolveTeamVideoConfig } from '../utils/youtubeUtils';
 import { SocialPlatformIcon } from './SocialPlatformIcon';
 import {
   EditorialCta,
@@ -21,6 +22,7 @@ import {
 
 interface TeamPageProps {
   team: TeamMemberData[];
+  generalInfo?: AgencyGeneralInfo;
   onBackToHome: () => void;
   onContactClick: () => void;
 }
@@ -65,9 +67,10 @@ const disciplines = [
 
 
 
-export const TeamPage: React.FC<TeamPageProps> = ({ team, onBackToHome, onContactClick }) => {
+export const TeamPage: React.FC<TeamPageProps> = ({ team, generalInfo, onBackToHome, onContactClick }) => {
   const members = team.length > 0 ? team : [fallbackFounder];
   const [founder, ...others] = members;
+  const teamVideo = resolveTeamVideoConfig(generalInfo);
 
   return (
     <EditorialPage page="team">
@@ -150,6 +153,7 @@ export const TeamPage: React.FC<TeamPageProps> = ({ team, onBackToHome, onContac
           <div className="editorial-grid" style={{ marginTop: '1.5rem', ['--card-min' as string]: '300px' }}>
             {others.map((member) => {
               const memberSkills = resolveMemberSkills(member);
+              const memberVideoEmbedUrl = getYouTubeEmbedUrl(member.youtubeVideoUrl);
               return (
                 <article
                   key={member.id || member.name}
@@ -185,6 +189,23 @@ export const TeamPage: React.FC<TeamPageProps> = ({ team, onBackToHome, onContac
                       </ul>
                     </div>
 
+                    {memberVideoEmbedUrl && (
+                      <div className="team-member-video-block">
+                        <span className="team-member-section-label">Introduction Video</span>
+                        <div className="editorial-video-frame" style={{ borderRadius: '8px', marginTop: '0.35rem' }}>
+                          <iframe
+                            src={memberVideoEmbedUrl}
+                            title={`${member.name} — Introduction Video`}
+                            loading="lazy"
+                            frameBorder="0"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            referrerPolicy="strict-origin-when-cross-origin"
+                            allowFullScreen
+                          />
+                        </div>
+                      </div>
+                    )}
+
                     <div className="editorial-socials" style={{ marginTop: 'auto', paddingTop: '0.5rem' }}>
                       {collectTeamSocialLinks(member).map((item) => (
                         <a key={item.id} href={item.url} target="_blank" rel="noopener noreferrer">
@@ -205,27 +226,30 @@ export const TeamPage: React.FC<TeamPageProps> = ({ team, onBackToHome, onContac
         )}
       </EditorialSection>
 
-      <EditorialSection
-        id="ceo-introduction"
-        eyebrow="CEO Introduction"
-        title="Meet Gauhar Nadeem — Leadership & Engineering Vision"
-        description="Watch our Founder & CEO share how Axe's Era Enterprises delivers full-stack platforms, Shopify stores, and WordPress architectures."
-      >
-        <div className="editorial-panel editorial-video-panel">
-          <div className="editorial-video-frame">
-            <iframe
-              width="1491"
-              height="839"
-              src="https://www.youtube.com/embed/7xiVMuv-A2g"
-              title="Full-Stack, Shopify & Wordpress Expert | Gauhar Nadeem | Axe's Era Enterprises"
-              frameBorder="0"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              referrerPolicy="strict-origin-when-cross-origin"
-              allowFullScreen
-            />
+      {teamVideo.enabled && teamVideo.embedUrl && (
+        <EditorialSection
+          id="ceo-introduction"
+          eyebrow={teamVideo.eyebrow || undefined}
+          title={teamVideo.title}
+          description={teamVideo.description || undefined}
+        >
+          <div className="editorial-panel editorial-video-panel">
+            <div className="editorial-video-frame">
+              <iframe
+                width="1491"
+                height="839"
+                src={teamVideo.embedUrl}
+                title={teamVideo.title}
+                loading="lazy"
+                frameBorder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            </div>
           </div>
-        </div>
-      </EditorialSection>
+        </EditorialSection>
+      )}
 
       <EditorialSection
         id="disciplines"

@@ -114,6 +114,26 @@ export function mergeGeneralInfoDefaults(
     announcementLinkUrl:
       typeof source.announcementLinkUrl === 'string'
         ? source.announcementLinkUrl
-        : defaults.announcementLinkUrl
+        : defaults.announcementLinkUrl,
+    teamVideoEnabled:
+      typeof source.teamVideoEnabled === 'boolean'
+        ? source.teamVideoEnabled
+        : defaults.teamVideoEnabled,
+    teamVideoUrl:
+      typeof source.teamVideoUrl === 'string'
+        ? source.teamVideoUrl
+        : defaults.teamVideoUrl,
+    teamVideoEyebrow:
+      typeof source.teamVideoEyebrow === 'string'
+        ? source.teamVideoEyebrow
+        : defaults.teamVideoEyebrow,
+    teamVideoTitle:
+      typeof source.teamVideoTitle === 'string'
+        ? source.teamVideoTitle
+        : defaults.teamVideoTitle,
+    teamVideoDescription:
+      typeof source.teamVideoDescription === 'string'
+        ? source.teamVideoDescription
+        : defaults.teamVideoDescription
   };
 }
